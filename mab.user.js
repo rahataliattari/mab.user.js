@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.61
+// @name Ur Eng - Auto Print & Return to Box Open v10.62
 // @namespace mab.dibaadm.v10
-// @version 10.61
+// @version 10.62
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.61";
+  const SCRIPT_VER = "10.63";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -670,7 +670,8 @@
       });
       if (!found) miss.push("Shop Name");
       const li = getLocInput();
-      if (li && !String(li.value || "").trim()) miss.push("Google Location");
+      if (!li) miss.push("Google Location field");
+      else if (!String(li.value || "").trim()) miss.push("Google Location");
       if (!miss.length) return [];
       if (Date.now() - t0 > maxMs) return miss;
       if (ctx && ctx.loc) ctx.loc.tick();
@@ -708,6 +709,106 @@
         /location/i.test(i.name || i.id || i.placeholder || "")
       )
     );
+  }
+
+  // GPS status button: accuracy and elapsed time are shown beside the version button.
+  function paintGpsMeter(state) {
+    try {
+      window.__mabGpsMeterState = state;
+      const meter = document.getElementById("mab-gps-meter");
+      if (!meter) return;
+      meter.textContent = state.text || "GPS: تلاش";
+      meter.title = state.title || "موبائل کی تازہ GPS درستگی";
+      meter.style.background = state.ok
+        ? "#d9f2df"
+        : state.bad
+          ? "#ffe1e1"
+          : "rgba(255,255,255,.2)";
+      meter.style.color = state.ok ? "#145c27" : state.bad ? "#8b1717" : "#fff";
+      meter.style.boxShadow = state.ok
+        ? "inset 0 0 0 1.5px #72bd83"
+        : state.bad
+          ? "inset 0 0 0 1.5px #e08b8b"
+          : "inset 0 0 0 1px rgba(255,255,255,.25)";
+    } catch (e) {}
+  }
+
+  // Fill کے فوراً بعد حقیقی GPS شروع کریں؛ 25 سیکنڈ میں 20 میٹر یا بہتر درستگی درکار ہے۔
+  function startGpsAccuracyTask() {
+    let resolveTask;
+    const task = {
+      settled: false,
+      bestAccuracy: Infinity,
+      startedAt: Date.now(),
+      promise: new Promise((resolve) => { resolveTask = resolve; }),
+    };
+    const elapsed = () => Math.max(0, Math.floor((Date.now() - task.startedAt) / 1000));
+    const finish = (result) => {
+      if (task.settled) return;
+      task.settled = true;
+      if (task.timer) clearTimeout(task.timer);
+      if (task.uiTimer) clearInterval(task.uiTimer);
+      if (task.watchId != null && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(task.watchId); } catch (e) {}
+      }
+      const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) : null;
+      paintGpsMeter({
+        text: result.ok ? "GPS " + Math.round(result.accuracy) + "m ✓" : "GPS ناکام",
+        title: result.ok
+          ? "GPS درستگی: " + Math.round(result.accuracy) + " میٹر؛ وقت: " + elapsed() + " سیکنڈ"
+          : result.message,
+        ok: !!result.ok,
+        bad: !result.ok,
+      });
+      resolveTask(result);
+    };
+    paintGpsMeter({ text: "GPS تلاش 0s", title: "Fill دبایا گیا؛ GPS سگنل حاصل کیا جا رہا ہے" });
+    if (!navigator.geolocation || !window.isSecureContext) {
+      finish({ ok: false, message: "GPS دستیاب نہیں؛ HTTPS اور Location Permission چیک کریں" });
+      return task;
+    }
+    try {
+      task.uiTimer = setInterval(() => {
+        const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) + "m" : "--m";
+        paintGpsMeter({
+          text: "GPS " + best + " · " + elapsed() + "s",
+          title: "بہترین GPS درستگی: " + best + "؛ تلاش کا وقت: " + elapsed() + " سیکنڈ",
+        });
+      }, 500);
+      task.watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const accuracy = Number(position && position.coords && position.coords.accuracy);
+          if (!Number.isFinite(accuracy) || accuracy <= 0) return;
+          task.bestAccuracy = Math.min(task.bestAccuracy, accuracy);
+          paintGpsMeter({
+            text: "GPS " + Math.round(accuracy) + "m · " + elapsed() + "s",
+            title: "تازہ GPS درستگی: " + Math.round(accuracy) + " میٹر؛ بہترین: " + Math.round(task.bestAccuracy) + " میٹر",
+            ok: accuracy <= 20,
+          });
+          if (accuracy <= 20) finish({ ok: true, accuracy });
+        },
+        (error) => {
+          if (error && error.code === 1) {
+            finish({ ok: false, message: "GPS اجازت نہیں ملی؛ براؤزر میں Location Permission آن کریں" });
+          }
+          // عارضی unavailable/timeout پر 25 سیکنڈ کی حد تک کوشش جاری رہے گی۔
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      );
+      task.timer = setTimeout(() => {
+        const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) : null;
+        finish({
+          ok: false,
+          message: best == null
+            ? "25 سیکنڈ میں GPS لوکیشن حاصل نہیں ہوئی؛ GPS اور Location Permission چیک کریں"
+            : "GPS درستگی " + best + " میٹر ہے؛ 20 میٹر یا بہتر ہونے تک دوبارہ کوشش کریں",
+        });
+      }, 25000);
+      if (task.settled) clearTimeout(task.timer);
+    } catch (e) {
+      finish({ ok: false, message: "GPS شروع نہیں ہو سکا؛ Location Permission چیک کریں" });
+    }
+    return task;
   }
 
   // لوکیشن: تیر پر کلک، Pick Location ظاہر ہوتے ہی ایک کلک؛ کوڈ سے ساتھ ساتھ چلتا ہے
@@ -2648,7 +2749,7 @@
         const rl = document.createElement("button");
         rl.type = "button";
         rl.title = "صفحہ ریفریش کریں";
-        rl.textContent = "🔄 v10.60";
+        rl.textContent = "🔄 v10.63";
         rl.style.cssText =
           "flex:0 0 auto;border:0;border-radius:10px;height:34px;padding:0 9px;background:rgba(255,255,255,.2);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);font-family:inherit;";
         rl.addEventListener("click", (e) => {
@@ -2661,6 +2762,14 @@
         });
         const hd = ov.querySelector(".mab-dlg-head");
         hd.insertBefore(rl, hd.children[1]);
+        const gpsMeter = document.createElement("button");
+        gpsMeter.type = "button";
+        gpsMeter.id = "mab-gps-meter";
+        gpsMeter.textContent = "GPS: انتظار";
+        gpsMeter.disabled = true;
+        gpsMeter.style.cssText = "flex:0 0 auto;border:0;border-radius:10px;height:34px;min-width:92px;padding:0 8px;background:rgba(255,255,255,.2);color:#fff;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);font-family:inherit;opacity:1;";
+        hd.insertBefore(gpsMeter, rl.nextSibling);
+        if (window.__mabGpsMeterState) paintGpsMeter(window.__mabGpsMeterState);
       } catch (e) {}
       // کی بورڈ کھلنے پر پینل صرف نظر آنے والے حصے میں رہے
       const vv = window.visualViewport;
@@ -3245,6 +3354,8 @@
         setTxt("⚡ Fill");
       }, ms || 6000);
     };
+    // GPS permission/request اسی Fill tap پر پہلے شروع کریں؛ کوڈ اور رقم کی ٹائپنگ کے ساتھ ساتھ چلے گا۔
+    const gpsTask = startGpsAccuracyTask();
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3363,6 +3474,18 @@
     const m2 = await waitReady(5000, ctx);
     if (m2.length) {
       fail("Missing: " + m2.join(", "), 8000);
+      return;
+    }
+
+    // 4-B) Process سے پہلے Fill کے آغاز پر شروع کیے گئے GPS کی 20m تصدیق
+    const gpsResult = await gpsTask.promise;
+    if (!gpsResult || !gpsResult.ok) {
+      fail((gpsResult && gpsResult.message) || "درست GPS لوکیشن حاصل نہیں ہوئی؛ دوبارہ Fill کریں", 9000);
+      return;
+    }
+    const verifiedLocInput = getLocInput();
+    if (!verifiedLocInput || !String(verifiedLocInput.value || "").trim()) {
+      fail("Google Location خالی ہے؛ Pick Location دوبارہ حاصل کریں", 9000);
       return;
     }
 
