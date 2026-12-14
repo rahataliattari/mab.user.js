@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.64
+// @name Ur Eng - Auto Print & Return to Box Open v10.65
 // @namespace mab.dibaadm.v10
-// @version 10.64
+// @version 10.65
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -785,7 +785,7 @@
             title: "تازہ GPS درستگی: " + Math.round(accuracy) + " میٹر؛ بہترین: " + Math.round(task.bestAccuracy) + " میٹر",
             ok: accuracy <= 30,
           });
-          if (accuracy <= 30) finish({ ok: true, accuracy });
+          // 30m یا بہتر ملنے پر فوراً بند نہ کریں؛ پورے 25 سیکنڈ بہترین نتیجہ تلاش کریں۔
         },
         (error) => {
           if (error && error.code === 1) {
@@ -797,12 +797,14 @@
       );
       task.timer = setTimeout(() => {
         const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) : null;
-        finish({
-          ok: false,
-          message: best == null
-            ? "25 سیکنڈ میں GPS لوکیشن حاصل نہیں ہوئی؛ GPS اور Location Permission چیک کریں"
-            : "GPS درستگی " + best + " میٹر ہے؛ 30 میٹر یا بہتر ہونے تک دوبارہ کوشش کریں",
-        });
+        finish(best != null && best <= 30
+          ? { ok: true, accuracy: task.bestAccuracy }
+          : {
+              ok: false,
+              message: best == null
+                ? "25 سیکنڈ میں GPS لوکیشن حاصل نہیں ہوئی؛ GPS اور Location Permission چیک کریں"
+                : "25 سیکنڈ بعد بہترین GPS درستگی " + best + " میٹر رہی؛ 30 میٹر یا بہتر درکار ہے",
+            });
       }, 25000);
       if (task.settled) clearTimeout(task.timer);
     } catch (e) {
