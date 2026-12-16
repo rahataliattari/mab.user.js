@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.66
+// @name Ur Eng - Auto Print & Return to Box Open v10.67
 // @namespace mab.dibaadm.v10
-// @version 10.66
+// @version 10.67
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.66";
+  const SCRIPT_VER = "10.67";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -813,9 +813,14 @@
     return task;
   }
 
-  // لوکیشن: تیر پر کلک، Pick Location ظاہر ہوتے ہی ایک کلک؛ کوڈ سے ساتھ ساتھ چلتا ہے
+  // لوکیشن: تیر دبانے کے بعد Maps کو حقیقی مقام لینے کا وقت دیں، پھر Pick Location دبائیں۔
   function makeLocTask() {
     const st = { started: false, running: false, clickedAt: 0, tries: 0 };
+    const validLocationValue = (value) => {
+      const v = String(value || "").trim();
+      return !!v && !/(undefined|null|NaN),\s*(undefined|null|NaN)/i.test(v) &&
+        !/q=undefined|[?&]ll=undefined|@undefined/i.test(v);
+    };
     const go = async () => {
       st.running = true;
       try {
@@ -830,8 +835,8 @@
           (el) =>
             el !== locInput &&
             !el.contains(locInput) &&
-            locInput.compareDocumentPosition(el) &
-              Node.DOCUMENT_POSITION_FOLLOWING
+            (locInput.compareDocumentPosition(el) &
+              Node.DOCUMENT_POSITION_FOLLOWING)
         );
         let arrowIcon = candidates.find((el) =>
           /arrow|plane|send|nav|location|compass|gps/i.test(
@@ -839,9 +844,16 @@
           )
         );
         if (!arrowIcon && candidates.length > 0) arrowIcon = candidates[0];
-        if (arrowIcon) doClick(arrowIcon);
-        for (let i = 0; i < 500; i++) {
-          // ہر 30ms پر، ~15s تک
+        if (arrowIcon) {
+          try { arrowIcon.click(); } catch (e) {}
+        } else {
+          console.warn("[MAB] Google Location کا تیر نہیں ملا؛ Pick Location نہیں دبایا گیا۔");
+          return;
+        }
+
+        // Maps کو GPS/reverse-geocoding کے لیے کم از کم 2.5 سیکنڈ دیں۔
+        await sleep(2500);
+        for (let i = 0; i < 400; i++) {
           const pickBtn = [
             ...document.querySelectorAll(
               'button, a, input[type="button"], input[type="submit"]'
@@ -850,18 +862,25 @@
             const txt = norm(el.innerText || el.textContent || el.value || "");
             return (
               (el.offsetWidth > 0 || el.offsetHeight > 0) &&
-              txt.includes("pick location")
+              txt.includes("pick location") &&
+              !el.disabled &&
+              el.getAttribute("aria-disabled") !== "true"
             );
           });
           if (pickBtn) {
-            try {
-              pickBtn.focus();
-            } catch (e) {}
+            try { pickBtn.focus(); } catch (e) {}
             pickBtn.click();
             st.clickedAt = Date.now();
+
+            // Pick کے بعد اصل خانہ بھرنے کا انتظار؛ undefined والی قدر قبول نہ کریں۔
+            for (let j = 0; j < 100; j++) {
+              const current = getLocInput();
+              if (current && validLocationValue(current.value)) return;
+              await sleep(50);
+            }
             return;
           }
-          await sleep(30);
+          await sleep(50);
         }
       } finally {
         st.running = false;
@@ -870,17 +889,17 @@
     st.tick = () => {
       if (st.running) return;
       const li = getLocInput();
-      if (!li || String(li.value || "").trim()) return;
+      if (!li || validLocationValue(li.value)) return;
       if (!st.started) {
         st.started = true;
         st.tries = 1;
         go();
         return;
       }
-      if (st.clickedAt && Date.now() - st.clickedAt > 4000 && st.tries < 3) {
+      if (st.clickedAt && Date.now() - st.clickedAt > 5000 && st.tries < 3) {
         st.tries++;
         go();
-      } // بھرا نہ ہو تو دوبارہ
+      }
     };
     return st;
   }
@@ -3489,8 +3508,11 @@
       return;
     }
     const verifiedLocInput = getLocInput();
-    if (!verifiedLocInput || !String(verifiedLocInput.value || "").trim()) {
-      fail("Google Location خالی ہے؛ Pick Location دوبارہ حاصل کریں", 9000);
+    const verifiedLocValue = String((verifiedLocInput && verifiedLocInput.value) || "").trim();
+    if (!verifiedLocInput || !verifiedLocValue ||
+        /(undefined|null|NaN),\s*(undefined|null|NaN)/i.test(verifiedLocValue) ||
+        /q=undefined|[?&]ll=undefined|@undefined/i.test(verifiedLocValue)) {
+      fail("Google Location درست نہیں ملی؛ Maps کو دوبارہ لوڈ کر کے Fill کریں", 9000);
       return;
     }
 
