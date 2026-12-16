@@ -3386,17 +3386,15 @@
       };
     };
 
-    // پہلے ڈائیلاگ بننے اور Box Code input فوکس ہونے دیں؛ پھر Location arrow دبائیں۔
-    // Arrow کے بعد input کو دوبارہ فوکس کریں تاکہ ٹائپنگ اسی خانے میں جاری رہے۔
+    // پہلے Box Code پینل کھولیں اور کی بورڈ کے لیے فوکس برقرار رکھیں۔
     const dialogPromise = askBoxAndAmount(lookup);
-    // اسی Fill tap کے synchronous حصے میں arrow دبائیں، پھر Box Code input کو فوراً واپس فوکس کریں۔
-    locTask.start();
+    // Google Location کا تیر پہلی حقیقی ٹائپنگ کے فوراً بعد دبائیں۔
+    // اس طرح Android کی بورڈ کھلنے سے پہلے کوئی دوسرا عنصر فوکس نہیں چھینے گا،
+    // جبکہ GPS صارف کے کوڈ لکھتے وقت پس منظر میں کام شروع کر دے گا۔
     try {
       const boxInput = document.getElementById("mab-bc-input");
       if (boxInput && boxInput.isConnected && !boxInput.disabled) {
-        boxInput.focus();
-        const n = String(boxInput.value || "").length;
-        try { boxInput.setSelectionRange(n, n); } catch (e) {}
+        boxInput.addEventListener("input", () => locTask.start(), { once: true });
       }
     } catch (e) {}
     const res = await dialogPromise;
