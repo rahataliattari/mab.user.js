@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.73
+// @name Ur Eng - Auto Print & Return to Box Open v10.74
 // @namespace mab.dibaadm.v10
-// @version 10.73
+// @version 10.74
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.73";
+  const SCRIPT_VER = "10.74";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -3313,7 +3313,6 @@
     // Fill دباتے ہی Google Location کا تیر چلائیں؛ اس کے فوراً بعد ڈائیلاگ کا Box Code input فوکس ہوگا۔
     // Location پس منظر میں تیار ہوگی، جبکہ صارف اسی دوران Box Code لکھ سکے گا۔
     const locTask = makeLocTask();
-    locTask.start();
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3387,7 +3386,24 @@
       };
     };
 
-    const res = await askBoxAndAmount(lookup);
+    // پہلے ڈائیلاگ بننے اور Box Code input فوکس ہونے دیں؛ پھر Location arrow دبائیں۔
+    // Arrow کے بعد input کو دوبارہ فوکس کریں تاکہ ٹائپنگ اسی خانے میں جاری رہے۔
+    const dialogPromise = askBoxAndAmount(lookup);
+    setTimeout(() => {
+      locTask.start().then(() => {
+        setTimeout(() => {
+          try {
+            const boxInput = document.getElementById("mab-bc-input");
+            if (boxInput && boxInput.isConnected && !boxInput.disabled) {
+              boxInput.focus();
+              const n = String(boxInput.value || "").length;
+              try { boxInput.setSelectionRange(n, n); } catch (e) {}
+            }
+          } catch (e) {}
+        }, 100);
+      });
+    }, 180);
+    const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
     const amt = res.amount;
