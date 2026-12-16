@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.67
+// @name Ur Eng - Auto Print & Return to Box Open v10.69
 // @namespace mab.dibaadm.v10
-// @version 10.68
+// @version 10.69
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.68";
+  const SCRIPT_VER = "10.69";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -711,196 +711,99 @@
     );
   }
 
-  // GPS status button: accuracy and elapsed time are shown beside the version button.
-  function paintGpsMeter(state) {
-    try {
-      window.__mabGpsMeterState = state;
-      const meter = document.getElementById("mab-gps-meter");
-      if (!meter) return;
-      meter.textContent = state.text || "GPS: تلاش";
-      meter.title = state.title || "موبائل کی تازہ GPS درستگی";
-      meter.style.background = state.ok
-        ? "#d9f2df"
-        : state.bad
-          ? "#ffe1e1"
-          : "rgba(255,255,255,.2)";
-      meter.style.color = state.ok ? "#145c27" : state.bad ? "#8b1717" : "#fff";
-      meter.style.boxShadow = state.ok
-        ? "inset 0 0 0 1.5px #72bd83"
-        : state.bad
-          ? "inset 0 0 0 1.5px #e08b8b"
-          : "inset 0 0 0 1px rgba(255,255,255,.25)";
-    } catch (e) {}
-  }
-
-  // Fill کے فوراً بعد حقیقی GPS شروع کریں؛ 25 سیکنڈ میں 30 میٹر یا بہتر درستگی درکار ہے۔
-  function startGpsAccuracyTask() {
-    let resolveTask;
-    const task = {
-      settled: false,
-      bestAccuracy: Infinity,
-      startedAt: Date.now(),
-      promise: new Promise((resolve) => { resolveTask = resolve; }),
-    };
-    const elapsed = () => Math.max(0, Math.floor((Date.now() - task.startedAt) / 1000));
-    const finish = (result) => {
-      if (task.settled) return;
-      task.settled = true;
-      if (task.timer) clearTimeout(task.timer);
-      if (task.uiTimer) clearInterval(task.uiTimer);
-      if (task.watchId != null && navigator.geolocation) {
-        try { navigator.geolocation.clearWatch(task.watchId); } catch (e) {}
-      }
-      const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) : null;
-      paintGpsMeter({
-        text: result.ok ? "GPS " + Math.round(result.accuracy) + "m ✓" : "GPS ناکام",
-        title: result.ok
-          ? "GPS درستگی: " + Math.round(result.accuracy) + " میٹر؛ وقت: " + elapsed() + " سیکنڈ"
-          : result.message,
-        ok: !!result.ok,
-        bad: !result.ok,
-      });
-      resolveTask(result);
-    };
-    paintGpsMeter({ text: "GPS تلاش 0s", title: "Fill دبایا گیا؛ GPS سگنل حاصل کیا جا رہا ہے" });
-    if (!navigator.geolocation || !window.isSecureContext) {
-      finish({ ok: false, message: "GPS دستیاب نہیں؛ HTTPS اور Location Permission چیک کریں" });
-      return task;
-    }
-    try {
-      task.uiTimer = setInterval(() => {
-        const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) + "m" : "--m";
-        paintGpsMeter({
-          text: "GPS " + best + " · " + elapsed() + "s",
-          title: "بہترین GPS درستگی: " + best + "؛ تلاش کا وقت: " + elapsed() + " سیکنڈ",
-        });
-      }, 500);
-      task.watchId = navigator.geolocation.watchPosition(
-        (position) => {
-          const accuracy = Number(position && position.coords && position.coords.accuracy);
-          if (!Number.isFinite(accuracy) || accuracy <= 0) return;
-          task.bestAccuracy = Math.min(task.bestAccuracy, accuracy);
-          paintGpsMeter({
-            text: "GPS " + Math.round(accuracy) + "m · " + elapsed() + "s",
-            title: "تازہ GPS درستگی: " + Math.round(accuracy) + " میٹر؛ بہترین: " + Math.round(task.bestAccuracy) + " میٹر",
-            ok: accuracy <= 30,
-          });
-          // 30m یا بہتر ملنے پر فوراً بند نہ کریں؛ پورے 25 سیکنڈ بہترین نتیجہ تلاش کریں۔
-        },
-        (error) => {
-          if (error && error.code === 1) {
-            finish({ ok: false, message: "GPS اجازت نہیں ملی؛ براؤزر میں Location Permission آن کریں" });
-          }
-          // عارضی unavailable/timeout پر 25 سیکنڈ کی حد تک کوشش جاری رہے گی۔
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
-      );
-      task.timer = setTimeout(() => {
-        const best = Number.isFinite(task.bestAccuracy) ? Math.round(task.bestAccuracy) : null;
-        finish(best != null && best <= 30
-          ? { ok: true, accuracy: task.bestAccuracy }
-          : {
-              ok: false,
-              message: best == null
-                ? "25 سیکنڈ میں GPS لوکیشن حاصل نہیں ہوئی؛ GPS اور Location Permission چیک کریں"
-                : "25 سیکنڈ بعد بہترین GPS درستگی " + best + " میٹر رہی؛ 30 میٹر یا بہتر درکار ہے",
-            });
-      }, 25000);
-      if (task.settled) clearTimeout(task.timer);
-    } catch (e) {
-      finish({ ok: false, message: "GPS شروع نہیں ہو سکا؛ Location Permission چیک کریں" });
-    }
-    return task;
-  }
-
-  // لوکیشن: تیر دبانے کے بعد Maps کو حقیقی مقام لینے کا وقت دیں، پھر Pick Location دبائیں۔
+  // Fill کے فوراً بعد Google Maps کھولیں؛ نقشہ تیار ہونے پر Pick Location دبائیں اور MAB کے خانے کی تصدیق کریں۔
   function makeLocTask() {
-    const st = { started: false, running: false, clickedAt: 0, tries: 0 };
+    let resolveTask;
+    const st = {
+      started: false,
+      running: false,
+      done: false,
+      promise: new Promise((resolve) => { resolveTask = resolve; }),
+      finish(ok, message) {
+        if (st.done) return;
+        st.done = true;
+        resolveTask({ ok, message: message || "" });
+      },
+    };
     const validLocationValue = (value) => {
       const v = String(value || "").trim();
-      return !!v && !/(undefined|null|NaN),\s*(undefined|null|NaN)/i.test(v) &&
-        !/q=undefined|[?&]ll=undefined|@undefined/i.test(v);
+      if (!v || /(undefined|null|NaN)/i.test(v)) return false;
+      return !/q=|[?&]ll=|@/i.test(v) || !/(undefined|null|NaN)/i.test(v);
     };
+    const visible = (el) => !!(el && (el.offsetWidth > 0 || el.offsetHeight > 0));
+    const findPickButton = () => [...document.querySelectorAll(
+      'button, a, input[type="button"], input[type="submit"]'
+    )].find((el) => {
+      const txt = norm(el.innerText || el.textContent || el.value || "");
+      return visible(el) && txt.includes("pick location") &&
+        !el.disabled && el.getAttribute("aria-disabled") !== "true";
+    });
+    const mapReady = () =>
+      [...document.querySelectorAll(".gm-style")].some(visible) && !!findPickButton();
     const go = async () => {
+      if (st.running || st.done) return;
       st.running = true;
       try {
         const locInput = getLocInput();
-        if (!locInput) return;
+        if (!locInput) {
+          st.finish(false, "Google Location کا خانہ نہیں ملا");
+          return;
+        }
         const container =
           locInput.closest(".form-group, .input-group, div, tr, td") ||
           locInput.parentElement;
-        const candidates = [
-          ...container.querySelectorAll("a, button, i, span, svg"),
-        ].filter(
-          (el) =>
-            el !== locInput &&
-            !el.contains(locInput) &&
-            (locInput.compareDocumentPosition(el) &
-              Node.DOCUMENT_POSITION_FOLLOWING)
+        const candidates = [...container.querySelectorAll("a, button, i, span, svg")].filter((el) =>
+          el !== locInput && !el.contains(locInput) &&
+          (locInput.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
         );
         let arrowIcon = candidates.find((el) =>
-          /arrow|plane|send|nav|location|compass|gps/i.test(
-            (el.className || "").toString()
-          )
+          /arrow|plane|send|nav|location|compass|gps/i.test((el.className || "").toString())
         );
-        if (!arrowIcon && candidates.length > 0) arrowIcon = candidates[0];
-        if (arrowIcon) {
-          try { arrowIcon.click(); } catch (e) {}
-        } else {
-          console.warn("[MAB] Google Location کا تیر نہیں ملا؛ Pick Location نہیں دبایا گیا۔");
+        if (!arrowIcon && candidates.length) arrowIcon = candidates[0];
+        if (!arrowIcon) {
+          st.finish(false, "Google Location کا تیر نہیں ملا");
           return;
         }
+        try { arrowIcon.click(); } catch (e) {}
 
-        // Maps کو GPS/reverse-geocoding کے لیے کم از کم 5 سیکنڈ دیں۔
-        await sleep(5000);
-        for (let i = 0; i < 400; i++) {
-          const pickBtn = [
-            ...document.querySelectorAll(
-              'button, a, input[type="button"], input[type="submit"]'
-            ),
-          ].find((el) => {
-            const txt = norm(el.innerText || el.textContent || el.value || "");
-            return (
-              (el.offsetWidth > 0 || el.offsetHeight > 0) &&
-              txt.includes("pick location") &&
-              !el.disabled &&
-              el.getAttribute("aria-disabled") !== "true"
-            );
-          });
-          if (pickBtn) {
-            try { pickBtn.focus(); } catch (e) {}
-            pickBtn.click();
-            st.clickedAt = Date.now();
+        // پانچ سیکنڈ کا مقررہ وقفہ نہیں؛ نقشہ اور فعال Pick Location بٹن تیار ہونے کا انتظار۔
+        let pickBtn = null;
+        const readyUntil = Date.now() + 20000;
+        while (Date.now() < readyUntil) {
+          pickBtn = mapReady() ? findPickButton() : null;
+          if (pickBtn) break;
+          await sleep(100);
+        }
+        if (!pickBtn) {
+          st.finish(false, "Google Maps تیار نہیں ہوا؛ حقیقی لوکیشن نہیں ملی");
+          return;
+        }
+        try { pickBtn.focus(); } catch (e) {}
+        pickBtn.click();
 
-            // Pick کے بعد اصل خانہ بھرنے کا انتظار؛ undefined والی قدر قبول نہ کریں۔
-            for (let j = 0; j < 100; j++) {
-              const current = getLocInput();
-              if (current && validLocationValue(current.value)) return;
-              await sleep(50);
-            }
+        // Pick Location کے بعد MAB کے اصل خانے میں درست قدر آنے کی تصدیق۔
+        const valueUntil = Date.now() + 7000;
+        while (Date.now() < valueUntil) {
+          const current = getLocInput();
+          if (current && validLocationValue(current.value)) {
+            st.finish(true);
             return;
           }
-          await sleep(50);
+          await sleep(100);
         }
+        st.finish(false, "Pick Location کے بعد درست لوکیشن MAB میں نہیں آئی");
+      } catch (e) {
+        st.finish(false, "Google Maps لوکیشن حاصل کرنے میں خرابی");
       } finally {
         st.running = false;
       }
     };
     st.tick = () => {
-      if (st.running) return;
-      const li = getLocInput();
-      if (!li || validLocationValue(li.value)) return;
-      if (!st.started) {
-        st.started = true;
-        st.tries = 1;
-        go();
-        return;
-      }
-      if (st.clickedAt && Date.now() - st.clickedAt > 5000 && st.tries < 3) {
-        st.tries++;
-        go();
-      }
+      if (st.started || st.done) return;
+      st.started = true;
+      go();
     };
+    st.isValid = validLocationValue;
     return st;
   }
 
@@ -2770,7 +2673,7 @@
         const rl = document.createElement("button");
         rl.type = "button";
         rl.title = "صفحہ ریفریش کریں";
-        rl.textContent = "🔄 v10.66";
+        rl.textContent = "🔄 v10.69";
         rl.style.cssText =
           "flex:0 0 auto;border:0;border-radius:10px;height:34px;padding:0 9px;background:rgba(255,255,255,.2);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);font-family:inherit;";
         rl.addEventListener("click", (e) => {
@@ -2783,14 +2686,6 @@
         });
         const hd = ov.querySelector(".mab-dlg-head");
         hd.insertBefore(rl, hd.children[1]);
-        const gpsMeter = document.createElement("button");
-        gpsMeter.type = "button";
-        gpsMeter.id = "mab-gps-meter";
-        gpsMeter.textContent = "GPS: انتظار";
-        gpsMeter.disabled = true;
-        gpsMeter.style.cssText = "flex:0 0 auto;border:0;border-radius:10px;height:34px;min-width:92px;padding:0 8px;background:rgba(255,255,255,.2);color:#fff;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);font-family:inherit;opacity:1;";
-        hd.insertBefore(gpsMeter, rl.nextSibling);
-        if (window.__mabGpsMeterState) paintGpsMeter(window.__mabGpsMeterState);
       } catch (e) {}
       // کی بورڈ کھلنے پر پینل صرف نظر آنے والے حصے میں رہے
       const vv = window.visualViewport;
@@ -3375,8 +3270,6 @@
         setTxt("⚡ Fill");
       }, ms || 6000);
     };
-    // GPS permission/request اسی Fill tap پر پہلے شروع کریں؛ کوڈ اور رقم کی ٹائپنگ کے ساتھ ساتھ چلے گا۔
-    const gpsTask = startGpsAccuracyTask();
     // Fill دبانے کے ساتھ ہی Google Location کا اصل تیر/Pick Location عمل بھی شروع کریں۔
     const locTask = makeLocTask();
     locTask.tick();
@@ -3501,10 +3394,12 @@
       return;
     }
 
-    // 4-B) Process سے پہلے Fill کے آغاز پر شروع کیے گئے GPS کی 30m تصدیق
-    const gpsResult = await gpsTask.promise;
-    if (!gpsResult || !gpsResult.ok) {
-      fail((gpsResult && gpsResult.message) || "درست GPS لوکیشن حاصل نہیں ہوئی؛ دوبارہ Fill کریں", 9000);
+    // Process سے پہلے Google Maps کی لوکیشن ٹاسک مکمل اور MAB فیلڈ کی تصدیق لازم ہے۔
+    const locationResult = await locTask.promise;
+    const verifiedLocInput = getLocInput();
+    const verifiedLocValue = String((verifiedLocInput && verifiedLocInput.value) || "").trim();
+    if (!locationResult || !locationResult.ok || !verifiedLocInput || !locTask.isValid(verifiedLocValue)) {
+      fail((locationResult && locationResult.message) || "Google Location درست نہیں ملی؛ دوبارہ Fill کریں", 9000);
       return;
     }
     const verifiedLocInput = getLocInput();
