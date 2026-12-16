@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.77
+// @name Ur Eng - Auto Print & Return to Box Open v10.78
 // @namespace mab.dibaadm.v10
-// @version 10.77
+// @version 10.78
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.77";
+  const SCRIPT_VER = "10.78";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -678,13 +678,14 @@
         if (!li) miss.push("Google Location field");
         else if (!ctx.loc.isFresh(li.value)) miss.push("Google Location (fresh GPS)");
       }
-      // پہلے بکس کا مکمل ڈیٹا آنے دیں؛ اس کے بعد پرانی محفوظ لوکیشن صاف کرکے Pick Location چلائیں۔
+      // بکس کا مکمل ڈیٹا لوڈ ہونے کے بعد ہی تیر دبائیں، پھر Pick Location سے نیا ایڈریس بھریں۔
       if (!miss.length) {
         if (freshRequired && !ctx.locFreshStarted) {
           ctx.locFreshStarted = true;
-          // پہلے بکس کا ڈیٹا مکمل ہونے دیں، پھر Maps/Pick Location چلائیں۔
-          ctx.loc.start().then(() => ctx.loc.refresh());
-          miss.push("Google Location (fresh GPS)");
+          const gpsReady = await ctx.loc.start();
+          const picked = gpsReady ? await ctx.loc.refresh() : false;
+          if (!picked) miss.push("Google Location (fresh GPS)");
+          else continue; // اگلے چکر میں تازہ ایڈریس کی تصدیق کریں
         } else {
           return [];
         }
@@ -777,7 +778,8 @@
 
     // Fill دبانے پر ہی Maps/GPS کو جگائیں؛ ابھی کسی پرانی لوکیشن کو تبدیل نہ کریں۔
     st.start = async () => {
-      if (st.preparing || st.prepared) return;
+      if (st.preparing) return false;
+      if (st.prepared) return true;
       st.preparing = true;
       try {
         const locInput = getLocInput();
@@ -791,6 +793,7 @@
         // GPS/reverse-geocoding کو بکس کوڈ ٹائپ ہونے کے دوران وقت ملے۔
         await sleep(5000);
         st.prepared = true;
+        return true;
       } finally {
         st.preparing = false;
       }
@@ -3340,7 +3343,7 @@
         if (phase) phase("data"); // کوڈ مل گیا — اب دکان کا ڈیٹا آ رہا ہے
       } catch (e) {}
       ctx = { stale, tSel: Date.now(), loc: locTask, locFreshRequired: true, locFreshStarted: false };
-      const miss = await waitReady(20000, ctx);
+      const miss = await waitReady(40000, ctx);
       if (miss.length) {
         ["Slip Type", "Donation Type", "Donation Subtype", "Donation Purpose"]
           .filter((n) => miss.includes(n))
@@ -3388,15 +3391,8 @@
 
     // پہلے Box Code پینل کھولیں اور کی بورڈ کے لیے فوکس برقرار رکھیں۔
     const dialogPromise = askBoxAndAmount(lookup);
-    // Google Location کا تیر پہلی حقیقی ٹائپنگ کے فوراً بعد دبائیں۔
-    // اس طرح Android کی بورڈ کھلنے سے پہلے کوئی دوسرا عنصر فوکس نہیں چھینے گا،
-    // جبکہ GPS صارف کے کوڈ لکھتے وقت پس منظر میں کام شروع کر دے گا۔
-    try {
-      const boxInput = document.getElementById("mab-bc-input");
-      if (boxInput && boxInput.isConnected && !boxInput.disabled) {
-        boxInput.addEventListener("input", () => locTask.start(), { once: true });
-      }
-    } catch (e) {}
+    // GPS کا تیر اب صرف مکمل Box Code ڈیٹا لوڈ ہونے کے بعد خودکار دبے گا؛
+    // اس سے کی بورڈ/Box Code فوکس متاثر نہیں ہوگا۔
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
