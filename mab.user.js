@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.70
+// @name Ur Eng - Auto Print & Return to Box Open v10.71
 // @namespace mab.dibaadm.v10
-// @version 10.70
+// @version 10.71
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.70";
+  const SCRIPT_VER = "10.71";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -670,11 +670,25 @@
       });
       if (!found) miss.push("Shop Name");
       const li = getLocInput();
-      if (!li) miss.push("Google Location field");
-      else if (!String(li.value || "").trim()) miss.push("Google Location");
-      if (!miss.length) return [];
+      const freshRequired = !!(ctx && ctx.locFreshRequired);
+      if (!freshRequired) {
+        if (!li) miss.push("Google Location field");
+        else if (!String(li.value || "").trim()) miss.push("Google Location");
+      } else if (ctx.locFreshStarted) {
+        if (!li) miss.push("Google Location field");
+        else if (!ctx.loc.isFresh(li.value)) miss.push("Google Location (fresh GPS)");
+      }
+      // پہلے بکس کا مکمل ڈیٹا آنے دیں؛ اس کے بعد پرانی محفوظ لوکیشن صاف کرکے Pick Location چلائیں۔
+      if (!miss.length) {
+        if (freshRequired && !ctx.locFreshStarted) {
+          ctx.locFreshStarted = true;
+          ctx.loc.refresh();
+          miss.push("Google Location (fresh GPS)");
+        } else {
+          return [];
+        }
+      }
       if (Date.now() - t0 > maxMs) return miss;
-      if (ctx && ctx.loc) ctx.loc.tick();
       await sleep(40);
     }
   }
@@ -711,94 +725,124 @@
     );
   }
 
-  // لوکیشن: تیر دبانے کے بعد Maps کو حقیقی مقام لینے کا وقت دیں، پھر Pick Location دبائیں۔
+  // Fill پر GPS/Maps کی تیاری شروع؛ بکس کا ڈیٹا آنے کے بعد پرانی لوکیشن صاف کرکے Pick Location۔
   function makeLocTask() {
-    const st = { started: false, running: false, clickedAt: 0, tries: 0 };
+    const st = {
+      preparing: false,
+      prepared: false,
+      refreshing: false,
+      freshValue: "",
+    };
     const validLocationValue = (value) => {
       const v = String(value || "").trim();
-      return !!v && !/(undefined|null|NaN),\s*(undefined|null|NaN)/i.test(v) &&
+      return !!v && !/(undefined|null|NaN),\\s*(undefined|null|NaN)/i.test(v) &&
         !/q=undefined|[?&]ll=undefined|@undefined/i.test(v);
     };
-    const go = async () => {
-      st.running = true;
-      try {
-        const locInput = getLocInput();
-        if (!locInput) return;
-        const container =
-          locInput.closest(".form-group, .input-group, div, tr, td") ||
-          locInput.parentElement;
-        const candidates = [
-          ...container.querySelectorAll("a, button, i, span, svg"),
-        ].filter(
-          (el) =>
-            el !== locInput &&
-            !el.contains(locInput) &&
-            (locInput.compareDocumentPosition(el) &
-              Node.DOCUMENT_POSITION_FOLLOWING)
-        );
-        let arrowIcon = candidates.find((el) =>
+    const findArrow = (locInput) => {
+      const container =
+        locInput.closest(".form-group, .input-group, div, tr, td") ||
+        locInput.parentElement;
+      const candidates = [
+        ...container.querySelectorAll("a, button, i, span, svg"),
+      ].filter(
+        (el) =>
+          el !== locInput &&
+          !el.contains(locInput) &&
+          (locInput.compareDocumentPosition(el) &
+            Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      return (
+        candidates.find((el) =>
           /arrow|plane|send|nav|location|compass|gps/i.test(
             (el.className || "").toString()
           )
+        ) || candidates[0]
+      );
+    };
+    const findPickButton = () =>
+      [
+        ...document.querySelectorAll(
+          'button, a, input[type="button"], input[type="submit"]'
+        ),
+      ].find((el) => {
+        const txt = norm(el.innerText || el.textContent || el.value || "");
+        return (
+          (el.offsetWidth > 0 || el.offsetHeight > 0) &&
+          txt.includes("pick location") &&
+          !el.disabled &&
+          el.getAttribute("aria-disabled") !== "true"
         );
-        if (!arrowIcon && candidates.length > 0) arrowIcon = candidates[0];
-        if (arrowIcon) {
-          try { arrowIcon.click(); } catch (e) {}
-        } else {
-          console.warn("[MAB] Google Location کا تیر نہیں ملا؛ Pick Location نہیں دبایا گیا۔");
+      });
+
+    // Fill دبانے پر ہی Maps/GPS کو جگائیں؛ ابھی کسی پرانی لوکیشن کو تبدیل نہ کریں۔
+    st.start = async () => {
+      if (st.preparing || st.prepared) return;
+      st.preparing = true;
+      try {
+        const locInput = getLocInput();
+        if (!locInput) return;
+        const arrowIcon = findArrow(locInput);
+        if (!arrowIcon) {
+          console.warn("[MAB] Google Location کا تیر نہیں ملا۔");
           return;
         }
-
-        // Maps کو GPS/reverse-geocoding کے لیے کم از کم 5 سیکنڈ دیں۔
+        try { arrowIcon.click(); } catch (e) {}
+        // GPS/reverse-geocoding کو بکس کوڈ ٹائپ ہونے کے دوران وقت ملے۔
         await sleep(5000);
+        st.prepared = true;
+      } finally {
+        st.preparing = false;
+      }
+    };
+
+    // صرف متعلقہ بکس کا ڈیٹا لوڈ ہونے کے بعد تازہ GPS ایڈریس ڈالیں۔
+    st.refresh = async () => {
+      if (st.refreshing) return;
+      st.refreshing = true;
+      try {
+        const li = getLocInput();
+        if (!li) return false;
+        st.freshValue = "";
+        const setter = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        );
+        if (setter && setter.set) setter.set.call(li, "");
+        else li.value = "";
+        fire(li);
+
+        // اگر صارف نے فوراً کوڈ لکھ دیا ہو تو GPS کی تیاری مکمل ہونے کا انتظار۔
+        for (let k = 0; k < 160 && !st.prepared; k++) await sleep(50);
+        if (!st.prepared) return false;
+
         for (let i = 0; i < 400; i++) {
-          const pickBtn = [
-            ...document.querySelectorAll(
-              'button, a, input[type="button"], input[type="submit"]'
-            ),
-          ].find((el) => {
-            const txt = norm(el.innerText || el.textContent || el.value || "");
-            return (
-              (el.offsetWidth > 0 || el.offsetHeight > 0) &&
-              txt.includes("pick location") &&
-              !el.disabled &&
-              el.getAttribute("aria-disabled") !== "true"
-            );
-          });
+          const pickBtn = findPickButton();
           if (pickBtn) {
             try { pickBtn.focus(); } catch (e) {}
             pickBtn.click();
-            st.clickedAt = Date.now();
-
-            // Pick کے بعد اصل خانہ بھرنے کا انتظار؛ undefined والی قدر قبول نہ کریں۔
-            for (let j = 0; j < 100; j++) {
+            // پرانی قدر پہلے ہی صاف ہے؛ اب صرف نئی GPS قدر قبول ہوگی۔
+            for (let j = 0; j < 200; j++) {
               const current = getLocInput();
-              if (current && validLocationValue(current.value)) return;
+              const value = current ? String(current.value || "").trim() : "";
+              if (current && validLocationValue(value)) {
+                st.freshValue = value;
+                return true;
+              }
               await sleep(50);
             }
-            return;
+            return false;
           }
           await sleep(50);
         }
+        return false;
       } finally {
-        st.running = false;
+        st.refreshing = false;
       }
     };
-    st.tick = () => {
-      if (st.running) return;
-      const li = getLocInput();
-      if (!li || validLocationValue(li.value)) return;
-      if (!st.started) {
-        st.started = true;
-        st.tries = 1;
-        go();
-        return;
-      }
-      if (st.clickedAt && Date.now() - st.clickedAt > 5000 && st.tries < 3) {
-        st.tries++;
-        go();
-      }
-    };
+    st.isFresh = (value) =>
+      !!st.freshValue &&
+      validLocationValue(value) &&
+      String(value || "").trim() === st.freshValue;
     return st;
   }
 
@@ -3265,9 +3309,9 @@
         setTxt("⚡ Fill");
       }, ms || 6000);
     };
-    // Fill دبانے کے ساتھ ہی Google Location کا اصل تیر/Pick Location عمل بھی شروع کریں۔
+    // Fill دباتے ہی GPS/Maps کی تیاری شروع؛ Pick Location بکس کا ڈیٹا آنے کے بعد دبے گا۔
     const locTask = makeLocTask();
-    locTask.tick();
+    locTask.start();
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3294,7 +3338,7 @@
       try {
         if (phase) phase("data"); // کوڈ مل گیا — اب دکان کا ڈیٹا آ رہا ہے
       } catch (e) {}
-      ctx = { stale, tSel: Date.now(), loc: locTask };
+      ctx = { stale, tSel: Date.now(), loc: locTask, locFreshRequired: true, locFreshStarted: false };
       const miss = await waitReady(20000, ctx);
       if (miss.length) {
         ["Slip Type", "Donation Type", "Donation Subtype", "Donation Purpose"]
