@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.75
+// @name Ur Eng - Auto Print & Return to Box Open v10.76
 // @namespace mab.dibaadm.v10
-// @version 10.75
+// @version 10.76
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/refs/heads/main/mab.user.js
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.75";
+  const SCRIPT_VER = "10.76";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -3291,11 +3291,11 @@
       );
       updateBc();
       updateAm();
-      setTimeout(() => {
-        try {
-          inp.focus();
-        } catch (e) {}
-      }, 50);
+      // موبائل کی بورڈ کے لیے user click کے اسی synchronous سلسلے میں فوکس دیں۔
+      try {
+        inp.focus();
+        inp.click();
+      } catch (e) {}
     });
   }
 
@@ -3389,20 +3389,16 @@
     // پہلے ڈائیلاگ بننے اور Box Code input فوکس ہونے دیں؛ پھر Location arrow دبائیں۔
     // Arrow کے بعد input کو دوبارہ فوکس کریں تاکہ ٹائپنگ اسی خانے میں جاری رہے۔
     const dialogPromise = askBoxAndAmount(lookup);
-    setTimeout(() => {
-      // تیر کا عمل پس منظر میں شروع؛ 5 سیکنڈ مکمل ہونے کا انتظار کیے بغیر input واپس فوکس کریں۔
-      locTask.start();
-      setTimeout(() => {
-        try {
-          const boxInput = document.getElementById("mab-bc-input");
-          if (boxInput && boxInput.isConnected && !boxInput.disabled) {
-            boxInput.focus();
-            const n = String(boxInput.value || "").length;
-            try { boxInput.setSelectionRange(n, n); } catch (e) {}
-          }
-        } catch (e) {}
-      }, 80);
-    }, 180);
+    // اسی Fill tap کے synchronous حصے میں arrow دبائیں، پھر Box Code input کو فوراً واپس فوکس کریں۔
+    locTask.start();
+    try {
+      const boxInput = document.getElementById("mab-bc-input");
+      if (boxInput && boxInput.isConnected && !boxInput.disabled) {
+        boxInput.focus();
+        const n = String(boxInput.value || "").length;
+        try { boxInput.setSelectionRange(n, n); } catch (e) {}
+      }
+    } catch (e) {}
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
