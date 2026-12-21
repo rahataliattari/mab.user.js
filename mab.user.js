@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.93
+// @name Ur Eng - Auto Print & Return to Box Open v10.94
 // @namespace mab.dibaadm.v10
-// @version 10.93
+// @version 10.94
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.93
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.93
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.94
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.94
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.93";
+  const SCRIPT_VER = "10.94";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2716,7 +2716,7 @@
         <div id="mab-info" style="display:none;margin-top:6px;background:#fff;border:1.5px solid #2f6b1f;border-radius:10px;padding:2px 10px;"></div>
         <div id="mab-corr-host" style="display:none;margin-top:6px;"></div>
         <span id="mab-am-fmt" style="display:none"></span>
-        <input id="mab-am-input" class="mab-dlg-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="${MAXDIGITS}" autocomplete="off" placeholder="یہاں رقم لکھیں" style="text-align:center;margin-top:8px;">
+        <input id="mab-am-input" name="mab-collection-amount" class="mab-dlg-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="${MAXDIGITS}" value="" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="یہاں رقم لکھیں" style="text-align:center;margin-top:8px;">
         <div id="mab-am-hint" class="mab-dlg-hint">صرف اعداد، 0 سے زیادہ</div>
         <div id="mab-am-words" class="mab-dlg-words" dir="rtl">—</div>
         <div id="mab-am-warn" class="mab-dlg-warn" style="display:none;">⚠️ بڑی رقم ہے، ایک بار پھر چیک کر لیں</div>
@@ -2796,6 +2796,11 @@
         chkHint = q("mab-chk-hint"),
         chkTxt = q("mab-chk-txt"),
         topMob = q("mab-top-mob");
+      // نئے کولیکشن پینل میں رقم لازماً خالی رکھیں؛ محفوظ شدہ autofill
+      // (مثلاً 500) کو ہٹا کر صارف کو اپنی رقم درج کرنے دیں۔
+      amInp.value = "";
+      amInp.defaultValue = "";
+      amInp.setAttribute("value", "");
       const BOXRE = BOX_FORMATS_BASE[0].re;
 
       let curCode = "", // اس وقت لکھا ہوا درست کوڈ ('' اگر درست نہیں)
