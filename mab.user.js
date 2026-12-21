@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v10.84
 // @namespace mab.dibaadm.v10
-// @version 10.87
+// @version 10.88
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.87
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.88
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.84
 // @grant none
 // @run-at document-idle
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.87";
+  const SCRIPT_VER = "10.88";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2985,8 +2985,12 @@
             if (sm) speakUrdu(sm.ur, { hiText: sm.hi });
           }
           // GPS hook خود رقم والے خانے کو فوراً فوکس کرتا ہے؛ اسے 5 سیکنڈ کی GPS تیاری کا انتظار نہ کرائیں۔
-          if (!amInp.value && !document.activeElement?.isSameNode(amInp)) {
-            try { amInp.focus(); } catch (e) {}
+          if (!amInp.value) {
+            try {
+              amInp.focus();
+              // input کو فعال رکھیں؛ کی بورڈ کھلا رہے تاکہ صارف فوراً رقم لکھ سکے۔
+              amInp.click();
+            } catch (e) {}
           }
         }
         updateOk();
@@ -3237,12 +3241,9 @@
         }, 150);
       };
       amInp.addEventListener("input", () => {
+        // دستی رقم لکھتے وقت کوئی GPS Pick/blur/keyboard action نہ چلائیں۔
+        // لوکیشن Pick رقم کی تصدیق/Submit کے بعد شروع ہوگی۔
         clearTimeout(kbTimer);
-        if ((parseInt(amInp.value, 10) || 0) > 0)
-          kbTimer = setTimeout(() => {
-            // رقم کی ٹائپنگ کے دوران فوکس/کی بورڈ بند نہ کریں؛ صرف GPS کو بتائیں کہ رقم درج ہو چکی ہے۔
-            if (typeof onAmountReady === "function") onAmountReady();
-          }, 1200);
       });
       amInp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
