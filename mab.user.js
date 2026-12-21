@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.80
+// @name Ur Eng - Auto Print & Return to Box Open v10.81
 // @namespace mab.dibaadm.v10
-// @version 10.80
+// @version 10.81
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.81
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.81
