@@ -3,8 +3,8 @@
 // @namespace mab.dibaadm.v10
 // @version 10.80
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.80
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.80
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.81
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.81
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.80";
+  const SCRIPT_VER = "10.81";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -777,26 +777,38 @@
       });
 
     // Fill دبانے پر ہی Maps/GPS کو جگائیں؛ ابھی کسی پرانی لوکیشن کو تبدیل نہ کریں۔
-    st.start = async () => {
-      if (st.preparing) return false;
-      if (st.prepared) return true;
+    st.start = () => {
+      if (st.prepared) return Promise.resolve(true);
+      // ایک ہی GPS start جاری ہو تو تمام callers اسی نتیجے کا انتظار کریں۔
+      if (st.startPromise) return st.startPromise;
       st.preparing = true;
-      try {
-        const locInput = getLocInput();
-        if (!locInput) return;
-        const arrowIcon = findArrow(locInput);
-        if (!arrowIcon) {
-          console.warn("[MAB] Google Location کا تیر نہیں ملا۔");
-          return;
+      st.startPromise = (async () => {
+        try {
+          // Fill کے وقت فارم کا لوکیشن خانہ/تیر render ہونے میں معمولی تاخیر ہو
+          // تو محدود مدت تک تلاش کریں؛ تیر صرف ایک مرتبہ دبایا جائے گا۔
+          let locInput = null;
+          let arrowIcon = null;
+          for (let i = 0; i < 40; i++) {
+            locInput = getLocInput();
+            if (locInput) arrowIcon = findArrow(locInput);
+            if (locInput && arrowIcon) break;
+            await sleep(100);
+          }
+          if (!locInput || !arrowIcon) {
+            console.warn("[MAB] Google Location کا خانہ یا تیر نہیں ملا۔");
+            return false;
+          }
+          try { arrowIcon.click(); } catch (e) {}
+          // GPS/reverse-geocoding کو Box Code اور Amount ٹائپ ہونے کے دوران وقت ملے۔
+          await sleep(5000);
+          st.prepared = true;
+          return true;
+        } finally {
+          st.preparing = false;
+          if (!st.prepared) st.startPromise = null;
         }
-        try { arrowIcon.click(); } catch (e) {}
-        // GPS/reverse-geocoding کو بکس کوڈ ٹائپ ہونے کے دوران وقت ملے۔
-        await sleep(5000);
-        st.prepared = true;
-        return true;
-      } finally {
-        st.preparing = false;
-      }
+      })();
+      return st.startPromise;
     };
 
     // صرف متعلقہ بکس کا ڈیٹا لوڈ ہونے کے بعد تازہ GPS ایڈریس ڈالیں۔
@@ -3316,6 +3328,9 @@
     // Fill دباتے ہی Google Location کا تیر چلائیں؛ اس کے فوراً بعد ڈائیلاگ کا Box Code input فوکس ہوگا۔
     // Location پس منظر میں تیار ہوگی، جبکہ صارف اسی دوران Box Code لکھ سکے گا۔
     const locTask = makeLocTask();
+    // GPS کو Fill کے فوراً بعد شروع کریں؛ Box Code/Amount ڈائیلاگ ساتھ ہی کھلتا ہے۔
+    // waitReady بعد میں اسی startPromise کو استعمال کرے گا، دوبارہ تیر نہیں دبے گا۔
+    void locTask.start();
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3405,8 +3420,7 @@
 
     // پہلے Box Code پینل کھولیں اور کی بورڈ کے لیے فوکس برقرار رکھیں۔
     const dialogPromise = askBoxAndAmount(lookup);
-    // GPS کا تیر اب صرف مکمل Box Code ڈیٹا لوڈ ہونے کے بعد خودکار دبے گا؛
-    // اس سے کی بورڈ/Box Code فوکس متاثر نہیں ہوگا۔
+    // GPS پہلے ہی پس منظر میں چل رہی ہے؛ Box Code/Amount کی ٹائپنگ جاری رہ سکتی ہے۔
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
