@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.06
 // @namespace mab.dibaadm.v10
-// @version 11.06
+// @version 11.07
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.06
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.06
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.06";
+  const SCRIPT_VER = "11.07";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -900,6 +900,43 @@
         st.refreshing = false;
       }
     };
+    st.acquireAccurate = (onStatus) => new Promise((resolve) => {
+      if (!navigator.geolocation || !navigator.geolocation.watchPosition) {
+        if (onStatus) onStatus("GPS دستیاب نہیں؛ Location اجازت یا HTTPS چیک کریں۔", "err");
+        resolve(false); return;
+      }
+      let watchId = null, settled = false, startedAt = Date.now();
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (watchId !== null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
+        clearInterval(statusTimer); resolve(ok);
+      };
+      const statusTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - startedAt) / 1000);
+        if (onStatus) onStatus(sec < 3 ? "لوکیشن تلاش ہو رہی ہے…" : sec < 5 ? "GPS سگنل بہتر بنایا جا رہا ہے…" : sec < 10 ? "قریب ترین درست لوکیشن حاصل کی جا رہی ہے…" : "ابھی کوشش جاری ہے، براہِ کرم انتظار کریں…" + (sec > 30 ? " GPS سگنل کمزور ہے۔" : ""), "load");
+      }, 1000);
+      try {
+        watchId = navigator.geolocation.watchPosition((pos) => {
+          const c = pos && pos.coords;
+          if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) || !Number.isFinite(c.accuracy)) return;
+          if (onStatus) onStatus("GPS Accuracy: " + Math.round(c.accuracy) + " میٹر", "load");
+          if (c.accuracy > 50) return;
+          const li = getLocInput();
+          if (!li) { if (onStatus) onStatus("Google Location کا خانہ نہیں ملا؛ پینل کھلا رہے گا۔", "err"); finish(false); return; }
+          const url = "http://maps.google.com/maps?q=" + c.latitude + "," + c.longitude + "&zoom=15";
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+          if (setter && setter.set) setter.set.call(li, url); else li.value = url;
+          fire(li); st.freshValue = String(li.value || "").trim();
+          if (!validLocationValue(st.freshValue)) { st.freshValue = ""; if (onStatus) onStatus("GPS لوکیشن فارم میں محفوظ نہیں ہوئی؛ دوبارہ کوشش کریں۔", "err"); finish(false); return; }
+          if (onStatus) onStatus("لوکیشن مل گئی (" + Math.round(c.accuracy) + " میٹر)، اگلا مرحلہ کھل رہا ہے…", "ok");
+          finish(true);
+        }, (err) => {
+          if (err && err.code === 1) { if (onStatus) onStatus("Location کی اجازت بند ہے؛ اجازت دے کر دوبارہ Process دبائیں۔", "err"); finish(false); }
+          else if (onStatus) onStatus("GPS سگنل کا انتظار جاری ہے…", "load");
+        }, { enableHighAccuracy: true, maximumAge: 0 });
+      } catch (e) { if (onStatus) onStatus("GPS شروع نہیں ہو سکا؛ دوبارہ Process دبائیں۔", "err"); finish(false); }
+    });
     st.isFresh = (value) =>
       !!st.freshValue &&
       validLocationValue(value) &&
@@ -2090,6 +2127,7 @@
       const fmt = ov.querySelector("#mab-am-fmt");
       const ok = ov.querySelector("#mab-am-ok");
       let armed = false;
+      let processing = false;
       let speakTimer = null;
       let prevAm = "";
       ov.__voiceStatus = (k, m) => {
@@ -2754,6 +2792,7 @@
         <div id="mab-am-hint" class="mab-dlg-hint">صرف اعداد، 0 سے زیادہ</div>
         <div id="mab-am-words" class="mab-dlg-words" dir="rtl">—</div>
         <div id="mab-am-warn" class="mab-dlg-warn" style="display:none;">⚠️ بڑی رقم ہے، ایک بار پھر چیک کر لیں</div>
+        <div id="mab-gps-status" role="status" aria-live="polite" style="display:none;margin:7px 0;padding:8px;border-radius:8px;text-align:center;font-size:13px;background:#eef6ff;color:#174b75;"></div>
         <div class="mab-chips">${[100, 150, 200, 250, 300, 500]
           .map(
             (v) =>
@@ -2950,7 +2989,7 @@
 
       const updateOk = () => {
         const n = parseInt(amInp.value, 10) || 0;
-        ok.disabled = !(ready && n > 0);
+        ok.disabled = processing || !(ready && n > 0);
         if (!ready) closeCorr();
         chkTxt.style.display = ready ? "flex" : "none";
         chkHint.style.background = ready ? "#fff8e1" : "transparent";
@@ -3173,9 +3212,9 @@
           );
       };
 
-      const submit = () => {
-        // خالی/غلط رقم پر GPS ہرگز شروع نہ ہو؛ بڑی رقم کی دوسری تصدیق بھی مکمل ہو۔
-        if (ok.disabled) return;
+      const gpsStatus = q("mab-gps-status");
+      const submit = async () => {
+        if (ok.disabled || processing) return;
         const n = parseInt(amInp.value, 10);
         if (!(n > 0)) return;
         if (n >= LARGE && !armed) {
@@ -3184,8 +3223,28 @@
           ok.textContent = "ہاں، " + n.toLocaleString("en-US") + " درست ہے";
           return;
         }
-        // صرف کامیاب، تصدیق شدہ Submit پر لوکیشن کا عمل شروع کریں۔
-        if (typeof onAmountReady === "function") onAmountReady();
+        processing = true;
+        ok.disabled = true;
+        ok.textContent = "⏳ درست GPS لوکیشن حاصل ہو رہی ہے…";
+        if (gpsStatus) { gpsStatus.style.display = "block"; gpsStatus.textContent = "لوکیشن تلاش ہو رہی ہے…"; }
+        let success = false;
+        try {
+          success = typeof onAmountReady === "function" ? await onAmountReady((msg, kind) => {
+            if (!gpsStatus || !ov.isConnected) return;
+            gpsStatus.style.display = "block";
+            gpsStatus.textContent = msg;
+            gpsStatus.style.background = kind === "err" ? "#fff0f0" : "#eef6ff";
+            gpsStatus.style.color = kind === "err" ? "#9b1c1c" : "#174b75";
+          }) : false;
+        } catch (e) { success = false; }
+        if (!ov.isConnected) return;
+        if (!success) {
+          processing = false;
+          if (gpsStatus && !gpsStatus.textContent) gpsStatus.textContent = "درست GPS لوکیشن نہیں ملی؛ دوبارہ Process دبائیں۔";
+          ok.textContent = OK_LABEL;
+          updateOk();
+          return;
+        }
         done({ code: curCode, amount: amInp.value });
       };
 
@@ -3419,14 +3478,11 @@
     let shopDataReadyForGps = false;
     let amountReadyForGps = false;
     let locationPickPromise = null;
-    const maybePickLocation = () => {
-      if (!shopDataReadyForGps || !amountReadyForGps || locationPickPromise) return;
+    const maybePickLocation = (setStatus) => {
+      if (!shopDataReadyForGps || !amountReadyForGps) return Promise.resolve(false);
       if (ctx) ctx.locFreshStarted = true;
-      locationPickPromise = (async () => {
-        // GPS کی تیاری اب پہلی مرتبہ Process دبانے کے بعد شروع ہوگی۔
-        const gpsReady = await startGpsPreparation();
-        return gpsReady ? await locTask.refresh() : false;
-      })();
+      locationPickPromise = locTask.acquireAccurate(setStatus);
+      return locationPickPromise;
     };
     const lookup = async (code, phase) => {
       const staleEl = find("Shop Name");
@@ -3508,17 +3564,19 @@
     };
 
     // پہلے پینل کھولیں؛ GPS صرف دکان کا ڈیٹا آنے کے بعد شروع ہوگی۔
-    const dialogPromise = askBoxAndAmount(lookup, () => {
+    const dialogPromise = askBoxAndAmount(lookup, (setStatus) => {
       amountReadyForGps = true;
-      maybePickLocation();
+      return maybePickLocation(setStatus);
     });
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
     const amt = res.amount;
     amountReadyForGps = true;
-    maybePickLocation();
-    if (locationPickPromise) await locationPickPromise;
+    if (locationPickPromise && !(await locationPickPromise)) {
+      fail("درست GPS Location نہیں ملی؛ دوبارہ Fill کریں", 8000);
+      return;
+    }
     if (!ctx) {
       fail("Missing: Box Code");
       return;
