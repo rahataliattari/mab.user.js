@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.81
+// @name Ur Eng - Auto Print & Return to Box Open v10.82
 // @namespace mab.dibaadm.v10
-// @version 10.81
+// @version 10.82
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.81
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.81
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.82
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.82
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.81";
+  const SCRIPT_VER = "10.82";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -3328,9 +3328,6 @@
     // Fill دباتے ہی Google Location کا تیر چلائیں؛ اس کے فوراً بعد ڈائیلاگ کا Box Code input فوکس ہوگا۔
     // Location پس منظر میں تیار ہوگی، جبکہ صارف اسی دوران Box Code لکھ سکے گا۔
     const locTask = makeLocTask();
-    // GPS کو Fill کے فوراً بعد شروع کریں؛ Box Code/Amount ڈائیلاگ ساتھ ہی کھلتا ہے۔
-    // waitReady بعد میں اسی startPromise کو استعمال کرے گا، دوبارہ تیر نہیں دبے گا۔
-    void locTask.start();
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3420,7 +3417,19 @@
 
     // پہلے Box Code پینل کھولیں اور کی بورڈ کے لیے فوکس برقرار رکھیں۔
     const dialogPromise = askBoxAndAmount(lookup);
-    // GPS پہلے ہی پس منظر میں چل رہی ہے؛ Box Code/Amount کی ٹائپنگ جاری رہ سکتی ہے۔
+    // پہلے پینل اور Box Code کا فوکس قائم کریں، پھر GPS تیر چلائیں۔
+    // تیر پر کلک کے بعد دوبارہ Box Code input کو فوکس دیں تاکہ موبائل کی بورڈ بند نہ ہو۔
+    void locTask.start().then(() => {
+      const codeInput = document.getElementById("mab-bc-input");
+      if (codeInput && codeInput.isConnected) {
+        try {
+          codeInput.focus();
+          const end = codeInput.value.length;
+          codeInput.setSelectionRange(end, end);
+        } catch (e) {}
+      }
+    });
+    // GPS پس منظر میں تیار ہوگی؛ Box Code/Amount کی ٹائپنگ جاری رہے گی۔
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
