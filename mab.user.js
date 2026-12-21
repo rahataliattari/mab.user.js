@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.94
+// @name Ur Eng - Auto Print & Return to Box Open v10.95
 // @namespace mab.dibaadm.v10
-// @version 10.94
+// @version 10.95
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.94
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.94
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.95
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.95
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.94";
+  const SCRIPT_VER = "10.95";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -839,14 +839,7 @@
             // GPS Pick کے دوران رقم والے پینل کا فوکس برقرار رکھیں؛ دستی ٹائپنگ متاثر نہ ہو۔
             const activeBeforePick = document.activeElement;
             try { pickBtn.click(); } catch (e) {}
-            if (activeBeforePick && activeBeforePick.isConnected &&
-                (activeBeforePick.id === "mab-bc-input" || activeBeforePick.id === "mab-am-input")) {
-              try {
-                activeBeforePick.focus();
-                const end = activeBeforePick.value.length;
-                activeBeforePick.setSelectionRange(end, end);
-              } catch (e) {}
-            }
+            // GPS Pick کے بعد input کو زبردستی programmatic focus نہ کریں؛ ضرورت ہو تو صارف دوبارہ tap کرے۔
             // پرانی قدر پہلے ہی صاف ہے؛ اب صرف نئی GPS قدر قبول ہوگی۔
             for (let j = 0; j < 200; j++) {
               const current = getLocInput();
@@ -3207,14 +3200,7 @@
         }
       });
       amInp.addEventListener("input", updateAm);
-      amInp.addEventListener("pointerdown", () => {
-        // حقیقی انگلی کے ٹچ پر اسی input کو فوکس دیں؛ default touch/click کو منسوخ نہ کریں تاکہ Android کی بورڈ کھل سکے۔
-        try {
-          if (document.activeElement !== amInp) amInp.focus();
-          const end = amInp.value.length;
-          amInp.setSelectionRange(end, end);
-        } catch (e) {}
-      }, { capture: true });
+      // Pointerdown پر programmatic focus نہ کریں؛ input کا native tap-focus Android keyboard کھولتا ہے۔
       ["pointerdown", "touchstart", "focus"].forEach((ev) =>
         amInp.addEventListener(ev, warmVoiceNow, { once: true })
       );
@@ -3438,16 +3424,7 @@
       }
 
       shopDataReadyForGps = true;
-      // دکان کا ڈیٹا مکمل آتے ہی رقم والے خانے میں کرسر رکھیں؛ GPS فوکس تبدیل نہ کرے۔
-      try {
-        const amountField = document.getElementById("mab-am-input");
-        if (amountField && amountField.isConnected && !amountField.value) {
-          amountField.focus({ preventScroll: true });
-          const end = amountField.value.length;
-          amountField.setSelectionRange(end, end);
-        }
-      } catch (e) {}
-      // GPS پس منظر میں شروع کریں؛ Android کی بورڈ حقیقی ٹچ سے کھلے گا۔
+      // رقم والے خانے کو خودکار focus نہ کریں؛ Android پر کی بورڈ صارف کے حقیقی tap سے کھلے گا۔
       gpsHookPromise = locTask.start();
       maybePickLocation();
 
