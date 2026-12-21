@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.09
+// @name Ur Eng - Auto Print & Return to Box Open v11.10
 // @namespace mab.dibaadm.v10
-// @version 11.09
+// @version 11.10
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.09
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.09
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.10
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.10
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.09";
+  const SCRIPT_VER = "11.10";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2779,7 +2779,35 @@
           .mab-combo .mab-state{font-size:13px;font-weight:700;padding:8px 2px;line-height:1.6;text-align:right}
           .mab-combo .mab-state-load{color:#8a4b00}
           .mab-combo .mab-state-err{color:#c62828}
-          @media (max-width:360px){.mab-combo .mab-chip{font-size:13px;padding:6px 0}.mab-combo .mab-dlg-head>span{font-size:13.5px}}`;
+          @media (max-width:360px){.mab-combo .mab-chip{font-size:13px;padding:6px 0}.mab-combo .mab-dlg-head>span{font-size:13.5px}}
+           /* v11.10: compact layout without scrolling or clipping */
+           #mab-dlg-overlay.mab-combo{padding:4px 6px 4px;align-items:center;overflow:hidden}
+           #mab-dlg-overlay.mab-combo .mab-dlg{max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);min-height:0;overflow:hidden}
+           .mab-combo .mab-dlg-head{padding:5px 9px;gap:6px}
+           .mab-combo .mab-dlg-body{padding:0;overflow:hidden;flex:0 1 auto;min-height:0}
+           .mab-combo .mab-pad{padding:5px 9px 4px}
+           .mab-combo .mab-dlg-label{font-size:10.5px;margin-bottom:2px;line-height:1.25}
+           .mab-combo .mab-dlg-input{font-size:19px;padding:3px 8px;line-height:1.25}
+           .mab-combo #mab-bc-input{font-size:19px}
+           .mab-combo .mab-dlg-hint{margin-top:1px;font-size:10px;line-height:1.25;min-height:0}
+           .mab-combo .mab-dlg-words{margin-top:3px;padding:2px 8px;font-size:13px;line-height:1.3;min-height:0}
+           .mab-combo .mab-dlg-warn{margin-top:3px;padding:3px 7px;font-size:10.5px;line-height:1.3}
+           .mab-combo .mab-chips{gap:4px;margin-top:4px}
+           .mab-combo .mab-chip{padding:4px 0;font-size:12px;line-height:1.2}
+           .mab-combo .mab-grp{padding:4px 6px;margin-bottom:4px}
+           .mab-combo .mab-grp-title{margin-bottom:2px;font-size:10.5px}
+           .mab-combo .mab-new{font-size:13px;padding:5px 7px;line-height:1.25}
+           .mab-combo .mab-old{padding:3px 6px;font-size:11px;margin-bottom:3px}
+           .mab-combo .mab-state{font-size:11px;padding:4px 2px;line-height:1.35}
+           .mab-combo .mab-sticky-act{position:relative;padding:4px 8px}
+           .mab-combo #mab-chk-hint{margin-top:3px!important;padding:2px 6px!important}
+           .mab-combo #mab-chk-txt{font-size:10.5px!important;line-height:1.25}
+           .mab-combo .mab-dlg-actions{margin-top:2px!important;gap:5px}
+           .mab-combo #mab-main-ok,.mab-combo #mab-main-cancel{min-height:34px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:4px 6px!important;font-size:11.5px!important}
+           .mab-combo #mab-info{padding:1px 8px!important}
+           .mab-combo #mab-gps-status{display:none!important}
+           @media(max-height:640px){#mab-dlg-overlay.mab-combo .mab-dlg{max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px)}.mab-combo .mab-dlg-input{font-size:17px;padding:3px 7px}.mab-combo .mab-chip{padding:3px 0}}
+         `;
         document.head.appendChild(st);
       }
       const ov = openDialog(
@@ -3227,24 +3255,24 @@
         }
         processing = true;
         ok.disabled = true;
-        ok.textContent = "⏳ درست GPS لوکیشن حاصل ہو رہی ہے…";
-        if (gpsStatus) { gpsStatus.style.display = "block"; gpsStatus.textContent = "لوکیشن تلاش ہو رہی ہے…"; }
+        ok.textContent = "📡 سگنل کمزور ہے، کوشش جاری ہے…";
+        ok.dataset.gpsError = "";
+        if (gpsStatus) { gpsStatus.style.display = "none"; gpsStatus.textContent = ""; }
         let success = false;
         try {
           success = typeof onAmountReady === "function" ? await onAmountReady((msg, kind) => {
-            if (!gpsStatus || !ov.isConnected) return;
-            gpsStatus.style.display = "block";
-            gpsStatus.textContent = msg;
-            gpsStatus.style.background = kind === "err" ? "#fff0f0" : "#eef6ff";
-            gpsStatus.style.color = kind === "err" ? "#9b1c1c" : "#174b75";
+            if (!ov.isConnected) return;
+            ok.textContent = kind === "load" ? "📡 سگنل کمزور ہے، کوشش جاری ہے…" : msg;
+            ok.dataset.gpsError = kind === "err" ? msg : "";
           }) : false;
         } catch (e) { success = false; }
         if (!ov.isConnected) return;
         if (!success) {
           processing = false;
-          if (gpsStatus && !gpsStatus.textContent) gpsStatus.textContent = "درست GPS لوکیشن نہیں ملی؛ دوبارہ Process دبائیں۔";
+          const gpsError = ok.dataset.gpsError || "";
           ok.textContent = OK_LABEL;
           updateOk();
+          if (gpsError) ok.textContent = "⚠️ " + gpsError;
           return;
         }
         done({ code: curCode, amount: amInp.value });
