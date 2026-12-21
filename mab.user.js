@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.06
+// @name Ur Eng - Auto Print & Return to Box Open v11.08
 // @namespace mab.dibaadm.v10
-// @version 11.07
+// @version 11.08
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.06
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.06
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.08
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.08
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.07";
+  const SCRIPT_VER = "11.08";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -905,14 +905,18 @@
         if (onStatus) onStatus("GPS دستیاب نہیں؛ Location اجازت یا HTTPS چیک کریں۔", "err");
         resolve(false); return;
       }
-      let watchId = null, settled = false, startedAt = Date.now();
+      let watchId = null, settled = false, startedAt = Date.now(), statusTimer = null;
       const finish = (ok) => {
         if (settled) return;
         settled = true;
         if (watchId !== null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
-        clearInterval(statusTimer); resolve(ok);
+        if (statusTimer !== null) clearInterval(statusTimer);
+        if (st.cancelAccurate === cancel) st.cancelAccurate = null;
+        resolve(ok);
       };
-      const statusTimer = setInterval(() => {
+      const cancel = () => finish(false);
+      st.cancelAccurate = cancel;
+      statusTimer = setInterval(() => {
         const sec = Math.floor((Date.now() - startedAt) / 1000);
         if (onStatus) onStatus(sec < 3 ? "لوکیشن تلاش ہو رہی ہے…" : sec < 5 ? "GPS سگنل بہتر بنایا جا رہا ہے…" : sec < 10 ? "قریب ترین درست لوکیشن حاصل کی جا رہی ہے…" : "ابھی کوشش جاری ہے، براہِ کرم انتظار کریں…" + (sec > 30 ? " GPS سگنل کمزور ہے۔" : ""), "load");
       }, 1000);
@@ -1934,6 +1938,7 @@
       let lastSpoken = "";
       const done = (v) => {
         ov.remove();
+        if (v == null && typeof onCancel === "function") { try { onCancel(); } catch (e) {} }
         resolve(v);
       };
 
@@ -2127,7 +2132,6 @@
       const fmt = ov.querySelector("#mab-am-fmt");
       const ok = ov.querySelector("#mab-am-ok");
       let armed = false;
-      let processing = false;
       let speakTimer = null;
       let prevAm = "";
       ov.__voiceStatus = (k, m) => {
@@ -2707,7 +2711,7 @@
   // lookup(code) → {shop, owner, mobile} یا {error}
   // لوٹاتا ہے: {code, amount} یا null
   // =============================================================
-  function askBoxAndAmount(lookup, onAmountReady) {
+  function askBoxAndAmount(lookup, onAmountReady, onCancel) {
     const LARGE = 10000,
       MAXDIGITS = 7;
     return new Promise((resolve) => {
@@ -2887,7 +2891,8 @@
         prevAm = "",
         infoData = null,
         phaseData = false,
-        syncSeq = 0;
+        syncSeq = 0,
+        processing = false;
 
       const done = (v) => {
         clearTimeout(speakTimer);
@@ -3567,7 +3572,7 @@
     const dialogPromise = askBoxAndAmount(lookup, (setStatus) => {
       amountReadyForGps = true;
       return maybePickLocation(setStatus);
-    });
+    }, () => { if (locTask && typeof locTask.cancelAccurate === "function") locTask.cancelAccurate(); });
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
