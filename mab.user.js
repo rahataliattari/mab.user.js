@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.82
+// @name Ur Eng - Auto Print & Return to Box Open v10.83
 // @namespace mab.dibaadm.v10
-// @version 10.82
+// @version 10.83
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.82
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.82
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.83
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.83
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.82";
+  const SCRIPT_VER = "10.83";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -678,9 +678,9 @@
         if (!li) miss.push("Google Location field");
         else if (!ctx.loc.isFresh(li.value)) miss.push("Google Location (fresh GPS)");
       }
-      // بکس کا مکمل ڈیٹا لوڈ ہونے کے بعد ہی تیر دبائیں، پھر Pick Location سے نیا ایڈریس بھریں۔
+      // اگر رقم لکھتے وقت تازہ GPS پہلے ہی آ چکی ہو تو دوبارہ Pick نہ کریں۔
       if (!miss.length) {
-        if (freshRequired && !ctx.locFreshStarted) {
+        if (freshRequired && !ctx.loc.isFresh(li && li.value)) {
           ctx.locFreshStarted = true;
           const gpsReady = await ctx.loc.start();
           const picked = gpsReady ? await ctx.loc.refresh() : false;
@@ -798,8 +798,18 @@
             console.warn("[MAB] Google Location کا خانہ یا تیر نہیں ملا۔");
             return false;
           }
+          // تیر دبانے سے موبائل کی بورڈ بند ہو سکتا ہے؛ اسی وقت موجودہ ڈائیلاگ input کا فوکس واپس دیں۔
+          const activeBefore = document.activeElement;
           try { arrowIcon.click(); } catch (e) {}
-          // GPS/reverse-geocoding کو Box Code اور Amount ٹائپ ہونے کے دوران وقت ملے۔
+          if (activeBefore && activeBefore.isConnected &&
+              (activeBefore.id === "mab-bc-input" || activeBefore.id === "mab-am-input")) {
+            try {
+              activeBefore.focus();
+              const end = activeBefore.value.length;
+              activeBefore.setSelectionRange(end, end);
+            } catch (e) {}
+          }
+          // GPS/reverse-geocoding کو رقم ٹائپ ہونے کے دوران وقت ملے۔
           await sleep(5000);
           st.prepared = true;
           return true;
@@ -2624,7 +2634,7 @@
   // lookup(code) → {shop, owner, mobile} یا {error}
   // لوٹاتا ہے: {code, amount} یا null
   // =============================================================
-  function askBoxAndAmount(lookup) {
+  function askBoxAndAmount(lookup, onAmountReady) {
     const LARGE = 10000,
       MAXDIGITS = 7;
     return new Promise((resolve) => {
@@ -3217,11 +3227,15 @@
       amInp.addEventListener("input", () => {
         clearTimeout(kbTimer);
         if ((parseInt(amInp.value, 10) || 0) > 0)
-          kbTimer = setTimeout(closeKb, 1200);
+          kbTimer = setTimeout(() => {
+            closeKb();
+            if (typeof onAmountReady === "function") onAmountReady();
+          }, 1200);
       });
       amInp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           closeKb();
+          if (typeof onAmountReady === "function") onAmountReady();
           submit();
         }
       });
@@ -3341,8 +3355,19 @@
     // 1) Fill دباتے ہی: سسٹم سے آزاد خانے پس منظر میں (آپ کی ٹائپنگ کے دوران)
     presetTask();
 
-    // 2) پینل میں Box Code درست ہوتے ہی: کوڈ منتخب + دکان کا ڈیٹا + لوکیشن
+    // 2) دکان کا ڈیٹا اور رقم دونوں تیار ہوں تو ایک ہی تازہ GPS لوکیشن حاصل کریں۔
     let ctx = null;
+    let shopDataReadyForGps = false;
+    let amountReadyForGps = false;
+    let locationPickPromise = null;
+    const maybePickLocation = () => {
+      if (!shopDataReadyForGps || !amountReadyForGps || locationPickPromise) return;
+      if (ctx) ctx.locFreshStarted = true;
+      locationPickPromise = (async () => {
+        const gpsReady = await locTask.start();
+        return gpsReady ? await locTask.refresh() : false;
+      })();
+    };
     const lookup = async (code, phase) => {
       const staleEl = find("Shop Name");
       const stale = staleEl ? String(staleEl.value || "").trim() : "";
@@ -3406,6 +3431,11 @@
         return { error: "دکان کا ڈیٹا ابھی مکمل نہیں آیا: " + (missing.join(", ") || "دوبارہ کوشش کریں") };
       }
 
+      shopDataReadyForGps = true;
+      // دکان کا ڈیٹا آتے ہی GPS شروع؛ رقم مکمل ہوتے ہی تازہ لوکیشن Pick ہوگی۔
+      void locTask.start();
+      maybePickLocation();
+
       return {
         shop: shopVal,
         owner: ownerVal,
@@ -3415,25 +3445,18 @@
       };
     };
 
-    // پہلے Box Code پینل کھولیں اور کی بورڈ کے لیے فوکس برقرار رکھیں۔
-    const dialogPromise = askBoxAndAmount(lookup);
-    // پہلے پینل اور Box Code کا فوکس قائم کریں، پھر GPS تیر چلائیں۔
-    // تیر پر کلک کے بعد دوبارہ Box Code input کو فوکس دیں تاکہ موبائل کی بورڈ بند نہ ہو۔
-    void locTask.start().then(() => {
-      const codeInput = document.getElementById("mab-bc-input");
-      if (codeInput && codeInput.isConnected) {
-        try {
-          codeInput.focus();
-          const end = codeInput.value.length;
-          codeInput.setSelectionRange(end, end);
-        } catch (e) {}
-      }
+    // پہلے پینل کھولیں؛ GPS صرف دکان کا ڈیٹا آنے کے بعد شروع ہوگی۔
+    const dialogPromise = askBoxAndAmount(lookup, () => {
+      amountReadyForGps = true;
+      maybePickLocation();
     });
-    // GPS پس منظر میں تیار ہوگی؛ Box Code/Amount کی ٹائپنگ جاری رہے گی۔
     const res = await dialogPromise;
     if (!res) return;
     const code = res.code;
     const amt = res.amount;
+    amountReadyForGps = true;
+    maybePickLocation();
+    if (locationPickPromise) await locationPickPromise;
     if (!ctx) {
       fail("Missing: Box Code");
       return;
