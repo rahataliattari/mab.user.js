@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.03
+// @name Ur Eng - Auto Print & Return to Box Open v11.04
 // @namespace mab.dibaadm.v10
-// @version 11.03
+// @version 11.04
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.03
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.03
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.04
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.04
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.03";
+  const SCRIPT_VER = "11.04";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -485,6 +485,27 @@
       if (!sf) await sleep(20);
     }
     if (!sf) return false;
+    // Select2 کا سرچ پاپ اپ صفحے کے body میں ہوتا ہے، ڈائیلاگ کے اوپر رہ سکتا ہے۔
+    // نتیجہ منتخب ہونے کے بعد اسے لازماً بند کریں تاکہ پینل کے Box Code/Amount
+    // inputs پر اس کی تہہ ٹچ یا فوکس نہ روکے۔
+    const closeBoxDropdown = async () => {
+      try {
+        if (sel && $ && $.fn && $.fn.select2) $(sel).select2("close");
+      } catch (e) {}
+      try {
+        if (sf && sf.isConnected) {
+          sf.dispatchEvent(new KeyboardEvent("keydown", {
+            key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true
+          }));
+          sf.blur();
+        }
+      } catch (e) {}
+      for (let n = 0; n < 25; n++) {
+        const open = document.querySelector(".select2-container--open");
+        if (!open) break;
+        await sleep(20);
+      }
+    };
     sf.focus();
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
@@ -538,11 +559,15 @@
         ["mousedown", "mouseup", "click"].forEach((t) =>
           o.dispatchEvent(new MouseEvent(t, { bubbles: true }))
         );
+        // selection event مکمل ہونے دیں، پھر dropdown/popup لازماً بند کریں۔
+        await sleep(60);
+        await closeBoxDropdown();
         return true;
       }
       await sleep(30);
     }
     lastBoxMiss = "timeout";
+    await closeBoxDropdown();
     return false;
   }
 
