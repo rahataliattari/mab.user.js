@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.01
+// @name Ur Eng - Auto Print & Return to Box Open v11.02
 // @namespace mab.dibaadm.v10
-// @version 11.01
+// @version 11.02
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.01
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.01
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.02
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.02
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.01";
+  const SCRIPT_VER = "11.02";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -798,8 +798,24 @@
             console.warn("[MAB] Google Location کا خانہ یا تیر نہیں ملا۔");
             return false;
           }
+          // رقم والا خانہ فوکس میں ہو تو صفحے کے GPS بٹن کا کلک مؤخر رکھیں؛
+          // یہ کلک موبائل پر فعال کی بورڈ/ٹائپنگ میں مداخلت کر سکتا ہے۔
+          // ڈائیلاگ بند ہونے یا رقم والے خانے سے فوکس ہٹنے پر GPS تیاری جاری ہوگی۔
+          for (let guard = 0; guard < 600; guard++) {
+            const amountInput = document.getElementById("mab-am-input");
+            const amountDialog = document.getElementById("mab-dlg-overlay");
+            if (!amountDialog || !amountDialog.isConnected || !amountInput ||
+                document.activeElement !== amountInput) break;
+            await sleep(100);
+          }
+          // ممکنہ فارم re-render کے بعد تازہ GPS خانہ اور تیر دوبارہ حاصل کریں۔
+          locInput = getLocInput();
+          arrowIcon = locInput ? findArrow(locInput) : null;
+          if (!locInput || !arrowIcon) {
+            console.warn("[MAB] GPS تیاری مؤخر ہونے کے بعد لوکیشن تیر دوبارہ نہیں ملا۔");
+            return false;
+          }
           // GPS hook صرف ایک بار لگائیں؛ کسی input کو programmatically focus نہ کریں۔
-          // Android میں خودکار focus کی بورڈ نہیں کھولتا اور صارف کی ٹائپنگ میں خلل ڈال سکتا ہے۔
           try { arrowIcon.click(); } catch (e) {}
           // GPS/reverse-geocoding کی باقی تیاری پس منظر میں جاری رہے۔
           await sleep(5000);
