@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.05
+// @name Ur Eng - Auto Print & Return to Box Open v11.06
 // @namespace mab.dibaadm.v10
-// @version 11.05
+// @version 11.06
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.05
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.05
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.06
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.06
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.05";
+  const SCRIPT_VER = "11.06";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -3423,7 +3423,7 @@
       if (!shopDataReadyForGps || !amountReadyForGps || locationPickPromise) return;
       if (ctx) ctx.locFreshStarted = true;
       locationPickPromise = (async () => {
-        // GPS پہلے ہی Fill کے وقت شروع ہو چکی ہے؛ یہاں صرف اس کی تیاری مکمل ہونے کا انتظار ہے۔
+        // GPS کی تیاری اب پہلی مرتبہ Process دبانے کے بعد شروع ہوگی۔
         const gpsReady = await startGpsPreparation();
         return gpsReady ? await locTask.refresh() : false;
       })();
@@ -3436,8 +3436,9 @@
           return { error: "یہ Box Code سسٹم پر موجود نہیں (No results found)", notFound: true };
         return { error: "سسٹم سے جواب نہیں آیا، دوبارہ کوشش کریں" };
       }
-      // Box Code قبول ہوتے ہی GPS پس منظر میں شروع؛ اب صارف کوڈ کی ابتدائی typing مکمل کر چکا ہے۔
-      startGpsPreparation();
+      // اہم: Box Code قبول ہونے یا دکان کا ڈیٹا آنے پر GPS ہرگز شروع نہ کریں۔
+      // اس مرحلے پر GPS arrow.click() رقم والے input کا فوکس/Android کی بورڈ چھین سکتا ہے۔
+      // GPS صرف Process دبانے پر onAmountReady → maybePickLocation کے ذریعے شروع ہوگی۔
       try {
         if (phase) phase("data"); // کوڈ مل گیا — اب دکان کا ڈیٹا آ رہا ہے
       } catch (e) {}
