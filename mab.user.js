@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.98
+// @name Ur Eng - Auto Print & Return to Box Open v10.99
 // @namespace mab.dibaadm.v10
-// @version 10.98
+// @version 10.99
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.98
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.98
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.99
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.99
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -3336,8 +3336,12 @@
     // Fill دباتے ہی Google Location کا تیر چلائیں؛ اس کے فوراً بعد ڈائیلاگ کا Box Code input فوکس ہوگا۔
     // Location پس منظر میں تیار ہوگی، جبکہ صارف اسی دوران Box Code لکھ سکے گا۔
     const locTask = makeLocTask();
-    // Fill کے فوراً بعد GPS تیاری شروع؛ دکان کا ڈیٹا اور رقم کی انٹری اس کے ساتھ متوازی چلیں گے۔
-    const gpsPreparationPromise = locTask.start();
+    // GPS تیاری Box Code submit ہونے کے بعد شروع ہوگی، تاکہ ابتدائی typing کا focus متاثر نہ ہو۔
+    let gpsPreparationPromise = null;
+    const startGpsPreparation = () => {
+      if (!gpsPreparationPromise) gpsPreparationPromise = locTask.start();
+      return gpsPreparationPromise;
+    };
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3361,7 +3365,7 @@
       if (ctx) ctx.locFreshStarted = true;
       locationPickPromise = (async () => {
         // GPS پہلے ہی Fill کے وقت شروع ہو چکی ہے؛ یہاں صرف اس کی تیاری مکمل ہونے کا انتظار ہے۔
-        const gpsReady = await gpsPreparationPromise;
+        const gpsReady = await startGpsPreparation();
         return gpsReady ? await locTask.refresh() : false;
       })();
     };
@@ -3373,6 +3377,8 @@
           return { error: "یہ Box Code سسٹم پر موجود نہیں (No results found)", notFound: true };
         return { error: "سسٹم سے جواب نہیں آیا، دوبارہ کوشش کریں" };
       }
+      // Box Code قبول ہوتے ہی GPS پس منظر میں شروع؛ اب صارف کوڈ کی ابتدائی typing مکمل کر چکا ہے۔
+      startGpsPreparation();
       try {
         if (phase) phase("data"); // کوڈ مل گیا — اب دکان کا ڈیٹا آ رہا ہے
       } catch (e) {}
