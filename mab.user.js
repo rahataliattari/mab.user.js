@@ -3343,13 +3343,9 @@
         if (phase) phase("data"); // کوڈ مل گیا — اب دکان کا ڈیٹا آ رہا ہے
       } catch (e) {}
       ctx = { stale, tSel: Date.now(), loc: locTask, locFreshRequired: true, locFreshStarted: false };
-      const miss = await waitReady(40000, ctx);
-      if (miss.length) {
-        ["Slip Type", "Donation Type", "Donation Subtype", "Donation Purpose"]
-          .filter((n) => miss.includes(n))
-          .forEach(logOptions);
-        return { error: "Missing: " + miss.join(", ") };
-      }
+
+      // پینل کی دکان معلومات کو GPS/فارم کے باقی مراحل سے الگ رکھیں۔
+      // MAB کے فارم میں ڈیٹا آہستہ آئے تو اسے محدود وقت تک بار بار پڑھیں۔
       const readOwner = () => {
         let v = readFromCollectionForm(["Shop Owner Name", "Shop Owner", "Owner Name", "Owner", "Shopkeeper"]);
         if (v && v !== "—") return v;
@@ -3369,23 +3365,41 @@
         }
         return "";
       };
-      let ownerVal = readOwner();
-      // فارم بھرنے میں لمحہ لگ سکتا ہے: خالی ہو تو تھوڑا رک کر دوبارہ پڑھیں
-      for (let k = 0; k < 10 && !ownerVal; k++) {
-        await sleep(100);
+
+      let shopVal = "", ownerVal = "", mobileVal = "", addressVal = "";
+      let shopDataReady = false;
+      for (let k = 0; k < 400; k++) {
+        shopVal = readFromCollectionForm(["Shop Name", "Shop", "Store Name", "Dukan"]);
         ownerVal = readOwner();
-      }
-      return {
-        shop: readFromCollectionForm(["Shop Name", "Shop", "Store Name", "Dukan"]),
-        owner: ownerVal,
-        mobile: readFromCollectionForm(["Mobile Number", "Mobile No", "Mobile #", "Mobile", "Cell No", "Phone"]),
-        donation: "Donation Box Nafila, Sadqah, All Purpose",
-        address: [
+        mobileVal = readFromCollectionForm(["Mobile Number", "Mobile No", "Mobile #", "Mobile", "Cell No", "Phone"]);
+        addressVal = [
           readFromCollectionForm(["Shop Address", "Address", "Shop Location"]),
           readFromCollectionForm(["Near By", "Nearby", "Near", "Landmark"]),
-        ]
-          .filter((x) => x && x !== "—")
-          .join(", "),
+        ].filter((x) => x && x !== "—").join(", ");
+
+        const staleStillVisible =
+          shopVal && shopVal === stale && Date.now() - ctx.tSel < 2000;
+        if (shopVal && ownerVal && mobileVal && !staleStillVisible) {
+          shopDataReady = true;
+          break;
+        }
+        await sleep(100);
+      }
+
+      if (!shopDataReady) {
+        const missing = [];
+        if (!shopVal) missing.push("Shop Name");
+        if (!ownerVal) missing.push("Shop Owner Name");
+        if (!mobileVal) missing.push("Mobile Number");
+        return { error: "دکان کا ڈیٹا ابھی مکمل نہیں آیا: " + (missing.join(", ") || "دوبارہ کوشش کریں") };
+      }
+
+      return {
+        shop: shopVal,
+        owner: ownerVal,
+        mobile: mobileVal,
+        donation: "Donation Box Nafila, Sadqah, All Purpose",
+        address: addressVal,
       };
     };
 
