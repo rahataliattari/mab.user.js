@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.97
+// @name Ur Eng - Auto Print & Return to Box Open v10.98
 // @namespace mab.dibaadm.v10
-// @version 10.97
+// @version 10.98
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.97
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.97
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.98
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.98
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -3336,6 +3336,8 @@
     // Fill دباتے ہی Google Location کا تیر چلائیں؛ اس کے فوراً بعد ڈائیلاگ کا Box Code input فوکس ہوگا۔
     // Location پس منظر میں تیار ہوگی، جبکہ صارف اسی دوران Box Code لکھ سکے گا۔
     const locTask = makeLocTask();
+    // Fill کے فوراً بعد GPS تیاری شروع؛ دکان کا ڈیٹا اور رقم کی انٹری اس کے ساتھ متوازی چلیں گے۔
+    const gpsPreparationPromise = locTask.start();
     warmVoiceNow();
 
     // نئی Fill شروع ہونے پر پچھلا Cross Check کارڈ ہٹا دیں
@@ -3358,7 +3360,8 @@
       if (!shopDataReadyForGps || !amountReadyForGps || locationPickPromise) return;
       if (ctx) ctx.locFreshStarted = true;
       locationPickPromise = (async () => {
-        const gpsReady = await locTask.start();
+        // GPS پہلے ہی Fill کے وقت شروع ہو چکی ہے؛ یہاں صرف اس کی تیاری مکمل ہونے کا انتظار ہے۔
+        const gpsReady = await gpsPreparationPromise;
         return gpsReady ? await locTask.refresh() : false;
       })();
     };
