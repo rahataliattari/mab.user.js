@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v10.84
 // @namespace mab.dibaadm.v10
-// @version 10.84
+// @version 10.85
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.84
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.85
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.84
 // @grant none
 // @run-at document-idle
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.84";
+  const SCRIPT_VER = "10.85";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -844,8 +844,17 @@
         for (let i = 0; i < 400; i++) {
           const pickBtn = findPickButton();
           if (pickBtn) {
-            try { pickBtn.focus(); } catch (e) {}
-            pickBtn.click();
+            // GPS Pick کے دوران رقم والے پینل کا فوکس برقرار رکھیں؛ دستی ٹائپنگ متاثر نہ ہو۔
+            const activeBeforePick = document.activeElement;
+            try { pickBtn.click(); } catch (e) {}
+            if (activeBeforePick && activeBeforePick.isConnected &&
+                (activeBeforePick.id === "mab-bc-input" || activeBeforePick.id === "mab-am-input")) {
+              try {
+                activeBeforePick.focus();
+                const end = activeBeforePick.value.length;
+                activeBeforePick.setSelectionRange(end, end);
+              } catch (e) {}
+            }
             // پرانی قدر پہلے ہی صاف ہے؛ اب صرف نئی GPS قدر قبول ہوگی۔
             for (let j = 0; j < 200; j++) {
               const current = getLocInput();
