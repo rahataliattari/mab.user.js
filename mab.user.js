@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v10.92
+// @name Ur Eng - Auto Print & Return to Box Open v10.93
 // @namespace mab.dibaadm.v10
-// @version 10.92
+// @version 10.93
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.92
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.92
@@ -2007,11 +2007,11 @@
             ? "numeric"
             : "email";
         if (inp.getAttribute("inputmode") !== wantMode) {
+          // کی بورڈ کی قسم بدلیں مگر blur/focus نہ کریں؛ ورنہ Android پر
+          // typing کے دوران فوکس چھن سکتا ہے اور خانہ غیر فعال محسوس ہوتا ہے۔
           inp.setAttribute("inputmode", wantMode);
           try {
-            inp.blur();
-            inp.focus();
-            inp.setSelectionRange(n, n);
+            if (document.activeElement === inp) inp.setSelectionRange(n, n);
           } catch (e) {}
         }
       };
@@ -4538,8 +4538,14 @@
 
     window.__mabCalcFront = () => {
       const dk = root.closest("#mab-dock") || root;
-      if (dk.parentNode && document.body.lastElementChild !== dk)
+      // کھلا ہوا ڈائیلاگ ہمیشہ کیلکولیٹر/ڈاک سے اوپر رہے؛ ورنہ dock کو آخری سطح پر لانے سے
+      // اس کے شفاف حصے ان پٹ خانوں کے ٹچ روک سکتے ہیں۔
+      const dlg = document.getElementById("mab-dlg-overlay");
+      if (dlg) {
+        if (document.body.lastElementChild !== dlg) document.body.appendChild(dlg);
+      } else if (dk.parentNode && document.body.lastElementChild !== dk) {
         document.body.appendChild(dk);
+      }
       refresh();
       ccRefresh();
     };
