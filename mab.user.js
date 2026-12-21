@@ -838,7 +838,7 @@
         fire(li);
 
         // اگر صارف نے فوراً کوڈ لکھ دیا ہو تو GPS کی تیاری مکمل ہونے کا انتظار۔
-        for (let k = 0; k < 160 && !st.prepared; k++) await sleep(50);
+        for (let k = 0; k < 400 && !st.prepared; k++) await sleep(50);
         if (!st.prepared) return false;
 
         for (let i = 0; i < 400; i++) {
