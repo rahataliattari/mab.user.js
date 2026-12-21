@@ -3,8 +3,8 @@
 // @namespace mab.dibaadm.v10
 // @version 10.93
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.92
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.92
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.93
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.93
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.92";
+  const SCRIPT_VER = "10.93";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -3058,11 +3058,10 @@
         const letters = (clean.match(/^[A-Z]*/) || [""])[0].length;
         const wantMode = n > 0 && letters >= 3 ? "numeric" : "email";
         if (inp.getAttribute("inputmode") !== wantMode) {
+          // کی بورڈ کی قسم بدلیں مگر blur/focus نہ کریں؛ Android پر فوکس برقرار رہے۔
           inp.setAttribute("inputmode", wantMode);
           try {
-            inp.blur();
-            inp.focus();
-            inp.setSelectionRange(n, n);
+            if (document.activeElement === inp) inp.setSelectionRange(n, n);
           } catch (e) {}
         }
       };
