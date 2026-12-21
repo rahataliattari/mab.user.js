@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v10.84
 // @namespace mab.dibaadm.v10
-// @version 10.85
+// @version 10.86
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.85
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.86
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=10.84
 // @grant none
 // @run-at document-idle
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "10.85";
+  const SCRIPT_VER = "10.86";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2980,10 +2980,12 @@
             const sm = summaryText();
             if (sm) speakUrdu(sm.ur, { hiText: sm.hi });
           }
+          // رقم کی طرف خودکار فوکس صرف GPS hook مکمل ہونے کے بعد منتقل کریں۔
+          if (gpsHookPromise) {
+            try { await gpsHookPromise; } catch (e) {}
+          }
           if (!amInp.value) {
-            try {
-              amInp.focus();
-            } catch (e) {}
+            try { amInp.focus(); } catch (e) {}
           }
         }
         updateOk();
@@ -3369,6 +3371,7 @@
     let shopDataReadyForGps = false;
     let amountReadyForGps = false;
     let locationPickPromise = null;
+    let gpsHookPromise = null;
     const maybePickLocation = () => {
       if (!shopDataReadyForGps || !amountReadyForGps || locationPickPromise) return;
       if (ctx) ctx.locFreshStarted = true;
@@ -3441,8 +3444,14 @@
       }
 
       shopDataReadyForGps = true;
-      // دکان کا ڈیٹا آتے ہی GPS شروع؛ رقم مکمل ہوتے ہی تازہ لوکیشن Pick ہوگی۔
-      void locTask.start();
+      // دکان کا ڈیٹا ملتے ہی پہلے GPS hook مکمل کریں؛ اس کے بعد رقم والے خانے کو فوکس دیں۔
+      gpsHookPromise = locTask.start();
+      void gpsHookPromise.then(() => {
+        const amountInput = document.getElementById("mab-am-input");
+        if (amountInput && amountInput.isConnected && !amountInput.value) {
+          try { amountInput.focus(); } catch (e) {}
+        }
+      });
       maybePickLocation();
 
       return {
