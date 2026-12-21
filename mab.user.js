@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.08
+// @name Ur Eng - Auto Print & Return to Box Open v11.09
 // @namespace mab.dibaadm.v10
-// @version 11.08
+// @version 11.09
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.08
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.08
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.09
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.09
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.08";
+  const SCRIPT_VER = "11.09";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -703,14 +703,11 @@
         if (!li) miss.push("Google Location field");
         else if (!ctx.loc.isFresh(li.value)) miss.push("Google Location (fresh GPS)");
       }
-      // اگر رقم لکھتے وقت تازہ GPS پہلے ہی آ چکی ہو تو دوبارہ Pick نہ کریں۔
+      // Fresh GPS کا عمل صرف Process کے GPS watcher سے ہوگا۔
+      // فارم کا پرانا Arrow/Pick Location طریقہ دوبارہ نہ چلائیں؛ وہ undefined,undefined لکھ سکتا ہے۔
       if (!miss.length) {
         if (freshRequired && !ctx.loc.isFresh(li && li.value)) {
-          ctx.locFreshStarted = true;
-          const gpsReady = await ctx.loc.start();
-          const picked = gpsReady ? await ctx.loc.refresh() : false;
-          if (!picked) miss.push("Google Location (fresh GPS)");
-          else continue; // اگلے چکر میں تازہ ایڈریس کی تصدیق کریں
+          miss.push("Google Location (fresh GPS)");
         } else {
           return [];
         }
@@ -3628,7 +3625,7 @@
 
     const verifiedLocInput = getLocInput();
     const verifiedLocValue = String((verifiedLocInput && verifiedLocInput.value) || "").trim();
-    if (!verifiedLocInput || !verifiedLocValue ||
+    if (!verifiedLocInput || !verifiedLocValue || !ctx.loc.isFresh(verifiedLocValue) ||
         /(undefined|null|NaN),\s*(undefined|null|NaN)/i.test(verifiedLocValue) ||
         /q=undefined|[?&]ll=undefined|@undefined/i.test(verifiedLocValue)) {
       fail("Google Location درست نہیں ملی؛ Maps کو دوبارہ لوڈ کر کے Fill کریں", 9000);
