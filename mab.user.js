@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.21
 // @namespace mab.dibaadm.v10
-// @version      11.21
+// @version      11.22
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.21
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.21
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.22
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.22
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.21";
+  const SCRIPT_VER = "11.22";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -838,8 +838,47 @@
             return false;
           }
           // GPS hook صرف ایک بار لگائیں؛ کسی input کو programmatically focus نہ کریں۔
+          // تیر دبانے سے پہلے موجود Marker عناصر نوٹ کریں تاکہ پرانے/چھپے Marker کو نئی لوکیشن نہ سمجھا جائے۔
+          const markerSelectors = [
+            'img[alt="Map marker"]',
+            'img[alt*="marker" i]',
+            '[aria-label*="marker" i]',
+            '[title*="marker" i]',
+            'img[src*="spotlight-poi"]',
+            'img[src*="marker" i]'
+          ];
+          const visibleMarkerSet = () => {
+            const found = [];
+            for (const selector of markerSelectors) {
+              try {
+                for (const el of document.querySelectorAll(selector)) {
+                  const rect = el.getBoundingClientRect();
+                  const style = getComputedStyle(el);
+                  if (rect.width > 0 && rect.height > 0 &&
+                      style.display !== "none" && style.visibility !== "hidden" &&
+                      Number(style.opacity || 1) > 0) found.push(el);
+                }
+              } catch (e) {}
+            }
+            return [...new Set(found)];
+          };
+          const markersBefore = new Set(visibleMarkerSet());
           try { arrowIcon.click(); } catch (e) {}
-          // GPS/reverse-geocoding کی باقی تیاری پس منظر میں جاری رہے۔
+          // MAB کا نیا Shop Location نقشہ اور اس کا Marker ظاہر ہونے کا انتظار۔
+          let markerAppeared = false;
+          for (let wait = 0; wait < 250; wait++) {
+            const currentMarkers = visibleMarkerSet();
+            if (currentMarkers.some(el => !markersBefore.has(el)) || currentMarkers.length > 0) {
+              markerAppeared = true;
+              break;
+            }
+            await sleep(100);
+          }
+          if (!markerAppeared) {
+            console.warn("[MAB] تیر کے بعد Google Maps Marker مقررہ وقت میں ظاہر نہیں ہوا۔");
+            return false;
+          }
+          // Marker ظاہر ہونے کے بعد مزید 5 سیکنڈ GPS/reverse-geocoding کو مکمل ہونے دیں۔
           await sleep(5000);
           st.prepared = true;
           return true;
