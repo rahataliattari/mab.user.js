@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.21
 // @namespace mab.dibaadm.v10
-// @version      11.22
+// @version      11.23
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.22
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.22
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.23
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.23
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.22";
+  const SCRIPT_VER = "11.23";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -763,25 +763,46 @@
         !/q=undefined|[?&]ll=undefined|@undefined/i.test(v);
     };
     const findArrow = (locInput) => {
-      const container =
-        locInput.closest(".form-group, .input-group, div, tr, td") ||
-        locInput.parentElement;
-      const candidates = [
-        ...container.querySelectorAll("a, button, i, span, svg"),
-      ].filter(
-        (el) =>
-          el !== locInput &&
-          !el.contains(locInput) &&
-          (locInput.compareDocumentPosition(el) &
-            Node.DOCUMENT_POSITION_FOLLOWING)
-      );
-      return (
-        candidates.find((el) =>
-          /arrow|plane|send|nav|location|compass|gps/i.test(
-            (el.className || "").toString()
-          )
-        ) || candidates[0]
-      );
+      if (!locInput || !locInput.isConnected) return null;
+      const semantic = /arrow|plane|send|navigate|navigation|location|compass|gps|my.?location|current.?location/i;
+      const usable = (el) => {
+        if (!el || el === locInput || el.contains(locInput)) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== "none" &&
+          cs.visibility !== "hidden" && !el.disabled &&
+          el.getAttribute("aria-disabled") !== "true";
+      };
+      const clickable = (el) => {
+        if (!el) return null;
+        if (el.matches && el.matches('button,a,[role="button"],input[type="button"],input[type="submit"]')) return el;
+        return el.closest && el.closest('button,a,[role="button"],input[type="button"],input[type="submit"]');
+      };
+      // پہلے Google Location input کے اپنے input-group اور قریبی والد عناصر میں تلاش کریں۔
+      let node = locInput;
+      for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+        const all = [...node.querySelectorAll('button,a,[role="button"],input[type="button"],input[type="submit"],i,span,svg')]
+          .filter(usable);
+        const marked = all.find(el => semantic.test([
+          el.id, el.className && el.className.baseVal || el.className,
+          el.getAttribute("title"), el.getAttribute("aria-label"),
+          el.getAttribute("data-icon"), el.getAttribute("name")
+        ].join(" ")));
+        if (marked) {
+          const target = clickable(marked) || marked;
+          if (usable(target)) return target;
+        }
+        // بعض MAB layouts میں تیر input سے پہلے یا بعد میں الگ button ہوتا ہے۔
+        const localButtons = all.map(clickable).filter((el,i,arr) => el && arr.indexOf(el) === i && usable(el));
+        if (localButtons.length === 1) return localButtons[0];
+      }
+      // آخری محفوظ کوشش: input کے فوری اگلے/پچھلے sibling میں موجود clickable icon۔
+      for (const sibling of [locInput.nextElementSibling, locInput.previousElementSibling]) {
+        if (!sibling) continue;
+        const target = clickable(sibling) || (sibling.querySelector && clickable(sibling.querySelector('button,a,[role="button"],i,svg,span')));
+        if (target && usable(target)) return target;
+      }
+      return null;
     };
     const findPickButton = () =>
       [
