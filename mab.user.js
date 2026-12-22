@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.21
 // @namespace mab.dibaadm.v10
-// @version      11.23
+// @version      11.24
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.23
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.23
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.24
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.24
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.23";
+  const SCRIPT_VER = "11.24";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -764,43 +764,31 @@
     };
     const findArrow = (locInput) => {
       if (!locInput || !locInput.isConnected) return null;
-      const semantic = /arrow|plane|send|navigate|navigation|location|compass|gps|my.?location|current.?location/i;
-      const usable = (el) => {
+      const visible = (el) => {
         if (!el || el === locInput || el.contains(locInput)) return false;
-        const r = el.getBoundingClientRect();
-        const cs = getComputedStyle(el);
-        return r.width > 0 && r.height > 0 && cs.display !== "none" &&
-          cs.visibility !== "hidden" && !el.disabled &&
-          el.getAttribute("aria-disabled") !== "true";
+        const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
+        return r.width>0 && r.height>0 && cs.display!=="none" &&
+          cs.visibility!=="hidden" && Number(cs.opacity||1)>0 &&
+          !el.disabled && el.getAttribute("aria-disabled")!=="true";
       };
-      const clickable = (el) => {
-        if (!el) return null;
-        if (el.matches && el.matches('button,a,[role="button"],input[type="button"],input[type="submit"]')) return el;
-        return el.closest && el.closest('button,a,[role="button"],input[type="button"],input[type="submit"]');
-      };
-      // پہلے Google Location input کے اپنے input-group اور قریبی والد عناصر میں تلاش کریں۔
-      let node = locInput;
-      for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
-        const all = [...node.querySelectorAll('button,a,[role="button"],input[type="button"],input[type="submit"],i,span,svg')]
-          .filter(usable);
-        const marked = all.find(el => semantic.test([
-          el.id, el.className && el.className.baseVal || el.className,
-          el.getAttribute("title"), el.getAttribute("aria-label"),
-          el.getAttribute("data-icon"), el.getAttribute("name")
-        ].join(" ")));
-        if (marked) {
-          const target = clickable(marked) || marked;
-          if (usable(target)) return target;
-        }
-        // بعض MAB layouts میں تیر input سے پہلے یا بعد میں الگ button ہوتا ہے۔
-        const localButtons = all.map(clickable).filter((el,i,arr) => el && arr.indexOf(el) === i && usable(el));
-        if (localButtons.length === 1) return localButtons[0];
-      }
-      // آخری محفوظ کوشش: input کے فوری اگلے/پچھلے sibling میں موجود clickable icon۔
-      for (const sibling of [locInput.nextElementSibling, locInput.previousElementSibling]) {
-        if (!sibling) continue;
-        const target = clickable(sibling) || (sibling.querySelector && clickable(sibling.querySelector('button,a,[role="button"],i,svg,span')));
-        if (target && usable(target)) return target;
+      const clickTarget = (el) => el && (el.matches('button,a,[role="button"],input[type="button"],input[type="submit"]')
+        ? el : el.closest('button,a,[role="button"],input[type="button"],input[type="submit"]'));
+      const blue = (el) => [el,...(el.querySelectorAll?[...el.querySelectorAll("i,svg,span,path")].slice(0,8):[])].some(n=>{
+        const c=getComputedStyle(n).color||"", m=c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+        if(m) return +m[3]>=110 && +m[3]>+m[1]*1.25 && +m[3]>+m[2]*1.05;
+        return false;
+      });
+      const ir=locInput.getBoundingClientRect();
+      let node=locInput.parentElement;
+      for(let depth=0;node&&depth<5;depth++,node=node.parentElement){
+        const raw=[...node.querySelectorAll('button,a,[role="button"],input[type="button"],input[type="submit"],i,svg,span')].filter(visible);
+        const candidates=[...new Set(raw.map(clickTarget).filter(Boolean))].filter(visible);
+        const scored=candidates.map(el=>{const r=el.getBoundingClientRect();return {el,dy:r.top>=ir.bottom-3?r.top-ir.bottom:9999,dx:Math.abs(r.left+r.width/2-(ir.left+ir.width/2)),isBlue:blue(el)};})
+          .filter(x=>x.dy<=140&&x.dx<=Math.max(180,ir.width*.75));
+        const b=scored.filter(x=>x.isBlue).sort((x,y)=>x.dy-y.dy||x.dx-y.dx);
+        if(b.length)return b[0].el;
+        const near=scored.sort((x,y)=>x.dy-y.dy||x.dx-y.dx);
+        if(near.length===1)return near[0].el;
       }
       return null;
     };
@@ -841,16 +829,7 @@
             console.warn("[MAB] Google Location کا خانہ یا تیر نہیں ملا۔");
             return false;
           }
-          // رقم والا خانہ فوکس میں ہو تو صفحے کے GPS بٹن کا کلک مؤخر رکھیں؛
-          // یہ کلک موبائل پر فعال کی بورڈ/ٹائپنگ میں مداخلت کر سکتا ہے۔
-          // ڈائیلاگ بند ہونے یا رقم والے خانے سے فوکس ہٹنے پر GPS تیاری جاری ہوگی۔
-          for (let guard = 0; guard < 600; guard++) {
-            const amountInput = document.getElementById("mab-am-input");
-            const amountDialog = document.getElementById("mab-dlg-overlay");
-            if (!amountDialog || !amountDialog.isConnected || !amountInput ||
-                document.activeElement !== amountInput) break;
-            await sleep(100);
-          }
+          // Process دبانے پر Google Location کے نیلے تیر کو فوراً دبائیں؛ کی بورڈ blur کا انتظار نہ کریں۔
           // ممکنہ فارم re-render کے بعد تازہ GPS خانہ اور تیر دوبارہ حاصل کریں۔
           locInput = getLocInput();
           arrowIcon = locInput ? findArrow(locInput) : null;
