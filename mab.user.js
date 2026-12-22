@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.21
+// @name Ur Eng - Auto Print & Return to Box Open v11.19
 // @namespace mab.dibaadm.v10
-// @version      11.25
+// @version 11.19
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.25
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.25
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.19
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.19
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.25";
+  const SCRIPT_VER = "11.19";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -763,13 +763,9 @@
         !/q=undefined|[?&]ll=undefined|@undefined/i.test(v);
     };
     const findArrow = (locInput) => {
-      if (!locInput || !locInput.isConnected) return null;
-      // 11.21 کا اصل، پہلے سے کام کرنے والا MAB arrow selector بحال:
-      // Google Location input کے اپنے form-group/input-group میں اس کے بعد آنے والا icon/button۔
       const container =
         locInput.closest(".form-group, .input-group, div, tr, td") ||
         locInput.parentElement;
-      if (!container) return null;
       const candidates = [
         ...container.querySelectorAll("a, button, i, span, svg"),
       ].filter(
@@ -784,7 +780,7 @@
           /arrow|plane|send|nav|location|compass|gps/i.test(
             (el.className || "").toString()
           )
-        ) || candidates[0] || null
+        ) || candidates[0]
       );
     };
     const findPickButton = () =>
@@ -824,7 +820,16 @@
             console.warn("[MAB] Google Location کا خانہ یا تیر نہیں ملا۔");
             return false;
           }
-          // Process دبانے پر Google Location کے نیلے تیر کو فوراً دبائیں؛ کی بورڈ blur کا انتظار نہ کریں۔
+          // رقم والا خانہ فوکس میں ہو تو صفحے کے GPS بٹن کا کلک مؤخر رکھیں؛
+          // یہ کلک موبائل پر فعال کی بورڈ/ٹائپنگ میں مداخلت کر سکتا ہے۔
+          // ڈائیلاگ بند ہونے یا رقم والے خانے سے فوکس ہٹنے پر GPS تیاری جاری ہوگی۔
+          for (let guard = 0; guard < 600; guard++) {
+            const amountInput = document.getElementById("mab-am-input");
+            const amountDialog = document.getElementById("mab-dlg-overlay");
+            if (!amountDialog || !amountDialog.isConnected || !amountInput ||
+                document.activeElement !== amountInput) break;
+            await sleep(100);
+          }
           // ممکنہ فارم re-render کے بعد تازہ GPS خانہ اور تیر دوبارہ حاصل کریں۔
           locInput = getLocInput();
           arrowIcon = locInput ? findArrow(locInput) : null;
@@ -833,47 +838,8 @@
             return false;
           }
           // GPS hook صرف ایک بار لگائیں؛ کسی input کو programmatically focus نہ کریں۔
-          // تیر دبانے سے پہلے موجود Marker عناصر نوٹ کریں تاکہ پرانے/چھپے Marker کو نئی لوکیشن نہ سمجھا جائے۔
-          const markerSelectors = [
-            'img[alt="Map marker"]',
-            'img[alt*="marker" i]',
-            '[aria-label*="marker" i]',
-            '[title*="marker" i]',
-            'img[src*="spotlight-poi"]',
-            'img[src*="marker" i]'
-          ];
-          const visibleMarkerSet = () => {
-            const found = [];
-            for (const selector of markerSelectors) {
-              try {
-                for (const el of document.querySelectorAll(selector)) {
-                  const rect = el.getBoundingClientRect();
-                  const style = getComputedStyle(el);
-                  if (rect.width > 0 && rect.height > 0 &&
-                      style.display !== "none" && style.visibility !== "hidden" &&
-                      Number(style.opacity || 1) > 0) found.push(el);
-                }
-              } catch (e) {}
-            }
-            return [...new Set(found)];
-          };
-          const markersBefore = new Set(visibleMarkerSet());
           try { arrowIcon.click(); } catch (e) {}
-          // MAB کا نیا Shop Location نقشہ اور اس کا Marker ظاہر ہونے کا انتظار۔
-          let markerAppeared = false;
-          for (let wait = 0; wait < 250; wait++) {
-            const currentMarkers = visibleMarkerSet();
-            if (currentMarkers.some(el => !markersBefore.has(el)) || currentMarkers.length > 0) {
-              markerAppeared = true;
-              break;
-            }
-            await sleep(100);
-          }
-          if (!markerAppeared) {
-            console.warn("[MAB] تیر کے بعد Google Maps Marker مقررہ وقت میں ظاہر نہیں ہوا۔");
-            return false;
-          }
-          // Marker ظاہر ہونے کے بعد مزید 5 سیکنڈ GPS/reverse-geocoding کو مکمل ہونے دیں۔
+          // GPS/reverse-geocoding کی باقی تیاری پس منظر میں جاری رہے۔
           await sleep(5000);
           st.prepared = true;
           return true;
@@ -3576,36 +3542,10 @@
     let shopDataReadyForGps = false;
     let amountReadyForGps = false;
     let locationPickPromise = null;
-    const maybePickLocation = async (setStatus) => {
-      if (!shopDataReadyForGps || !amountReadyForGps) return false;
-      if (locationPickPromise) return locationPickPromise;
+    const maybePickLocation = (setStatus) => {
+      if (!shopDataReadyForGps || !amountReadyForGps) return Promise.resolve(false);
       if (ctx) ctx.locFreshStarted = true;
-      // MAB کا اپنا Location arrow پہلے دبائیں، پھر اسی کے Pick Location بٹن سے
-      // تازہ قدر لیں۔ براہِ راست coordinates لکھ کر MAB کا native عمل bypass نہیں ہوگا۔
-      locationPickPromise = (async () => {
-        const report = (msg, kind) => {
-          if (typeof setStatus === "function") setStatus(msg, kind || "load");
-        };
-        report("MAB کا لوکیشن تیر چلایا جا رہا ہے…", "load");
-        const arrowReady = await locTask.start();
-        if (!arrowReady) {
-          report("MAB کا Location تیر نہیں ملا؛ دوبارہ کوشش کریں۔", "err");
-          return false;
-        }
-        report("MAB سے درست لوکیشن حاصل کی جا رہی ہے…", "load");
-        const picked = await locTask.refresh();
-        if (!picked) {
-          report("MAB کا Pick Location مکمل نہیں ہوا؛ دوبارہ Process دبائیں۔", "err");
-          return false;
-        }
-        const li = getLocInput();
-        if (!li || !ctx || !ctx.loc.isFresh(li.value)) {
-          report("MAB کی نئی Location کی تصدیق نہیں ہو سکی۔", "err");
-          return false;
-        }
-        report("MAB کی تازہ Location مل گئی۔", "ok");
-        return true;
-      })();
+      locationPickPromise = locTask.acquireAccurate(setStatus);
       return locationPickPromise;
     };
     const lookup = async (code, phase) => {
