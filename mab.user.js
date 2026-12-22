@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.12
+// @name Ur Eng - Auto Print & Return to Box Open v11.13
 // @namespace mab.dibaadm.v10
-// @version 11.12
+// @version 11.13
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.12
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.12
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.13
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.13
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.12";
+  const SCRIPT_VER = "11.13";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2780,7 +2780,7 @@
           .mab-combo .mab-state-load{color:#8a4b00}
           .mab-combo .mab-state-err{color:#c62828}
           @media (max-width:360px){.mab-combo .mab-chip{font-size:13px;padding:6px 0}.mab-combo .mab-dlg-head>span{font-size:13.5px}}
-           /* v11.12: compact layout without scrolling or clipping */
+           /* v11.13: compact layout without scrolling or clipping */
            #mab-dlg-overlay.mab-combo{padding:max(4px,env(safe-area-inset-top)) 6px 4px;align-items:flex-start;overflow:hidden}
            #mab-dlg-overlay.mab-combo .mab-dlg{max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);min-height:0;overflow:hidden}
            .mab-combo .mab-dlg-head{padding:5px 9px;gap:6px}
@@ -2808,6 +2808,21 @@
            .mab-combo #mab-info{padding:1px 8px!important}
            .mab-combo #mab-gps-status{display:none!important}
            @media(max-height:640px){#mab-dlg-overlay.mab-combo .mab-dlg{max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px)}.mab-combo .mab-dlg-input{font-size:17px;padding:3px 7px}.mab-combo .mab-chip{padding:3px 0}}
+           /* v11.13: tighter top row and vertical rhythm; keep every field readable */
+           .mab-combo .mab-toprow{gap:4px!important;grid-template-columns:120px minmax(0,1fr)!important;align-items:center!important}
+           .mab-combo #mab-bc-input{width:120px!important;min-width:0!important;padding:3px 5px!important;letter-spacing:2px!important;font-size:18px!important;line-height:1.2!important}
+           .mab-combo #mab-top-mob>div{padding:1px 0!important;gap:3px!important}
+           .mab-combo #mab-top-mob .mab-fit{line-height:1.15!important}
+           .mab-combo #mab-top-mob button[data-edit]{width:26px!important;height:26px!important;flex:0 0 26px!important}
+           .mab-combo #mab-info{margin-top:3px!important}
+           .mab-combo #mab-am-input{margin-top:4px!important}
+           .mab-combo #mab-am-words{margin-top:2px!important;padding-top:1px!important;padding-bottom:1px!important}
+           .mab-combo .mab-chips{margin-top:3px!important;gap:3px!important}
+           .mab-combo .mab-chip{padding-top:3px!important;padding-bottom:3px!important;line-height:1.15!important}
+           .mab-combo #mab-chk-hint{margin-top:2px!important;padding-top:1px!important;padding-bottom:1px!important}
+           .mab-combo .mab-sticky-act{padding-top:3px!important;padding-bottom:3px!important}
+           .mab-combo .mab-dlg-head{padding-top:4px!important;padding-bottom:4px!important}
+           @media(max-width:380px){.mab-combo .mab-toprow{grid-template-columns:112px minmax(0,1fr)!important}.mab-combo #mab-bc-input{width:112px!important;font-size:17px!important;letter-spacing:1.5px!important}}
          `;
         document.head.appendChild(st);
       }
