@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name Ur Eng - Auto Print & Return to Box Open v11.14
+// @name Ur Eng - Auto Print & Return to Box Open v11.15
 // @namespace mab.dibaadm.v10
-// @version 11.14
+// @version 11.15
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.14
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.14
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.15
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.15
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.14";
+  const SCRIPT_VER = "11.15";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2780,7 +2780,7 @@
           .mab-combo .mab-state-load{color:#8a4b00}
           .mab-combo .mab-state-err{color:#c62828}
           @media (max-width:360px){.mab-combo .mab-chip{font-size:13px;padding:6px 0}.mab-combo .mab-dlg-head>span{font-size:13.5px}}
-           /* v11.14: compact layout without scrolling or clipping */
+           /* v11.15: compact layout without scrolling or clipping */
            #mab-dlg-overlay.mab-combo{padding:max(4px,env(safe-area-inset-top)) 6px 4px;align-items:flex-start;overflow:hidden}
            #mab-dlg-overlay.mab-combo .mab-dlg{max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);min-height:0;overflow:hidden}
            .mab-combo .mab-dlg-head{padding:5px 9px;gap:6px}
@@ -2808,14 +2808,14 @@
            .mab-combo #mab-info{padding:1px 8px!important}
            .mab-combo #mab-gps-status{display:none!important}
            @media(max-height:640px){#mab-dlg-overlay.mab-combo .mab-dlg{max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px)}.mab-combo .mab-dlg-input{font-size:17px;padding:3px 7px}.mab-combo .mab-chip{padding:3px 0}}
-           /* v11.14: Urdu amount-in-amount-field */
+           /* v11.15: Urdu amount-in-amount-field */
            .mab-combo .mab-amount-wrap{position:relative;width:100%;min-width:0;margin-top:4px}
            .mab-combo .mab-amount-wrap #mab-am-input{width:100%;box-sizing:border-box;margin-top:0!important;min-height:47px;padding:4px 9px 20px!important;text-align:center!important;font-size:19px!important;line-height:1.2}
            .mab-combo .mab-amount-urdu{display:none;position:absolute;right:9px;left:9px;bottom:4px;z-index:2;pointer-events:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#28712b;font-size:10.5px;font-weight:700;line-height:1.15;letter-spacing:0}
            .mab-combo .mab-amount-urdu:not(:empty){display:block}
            .mab-combo #mab-am-hint{margin-top:2px!important}
            @media(max-height:640px){.mab-combo .mab-amount-wrap #mab-am-input{min-height:44px;padding-bottom:19px!important}.mab-combo .mab-amount-urdu{font-size:10px;bottom:3px}}
-           /* v11.14: tighter top row and vertical rhythm; keep every field readable */
+           /* v11.15: tighter top row and vertical rhythm; keep every field readable */
            .mab-combo .mab-toprow{gap:4px!important;grid-template-columns:120px minmax(0,1fr)!important;align-items:center!important}
            .mab-combo #mab-bc-input{width:120px!important;min-width:0!important;padding:3px 5px!important;letter-spacing:2px!important;font-size:18px!important;line-height:1.2!important}
            .mab-combo #mab-top-mob>div{padding:1px 0!important;gap:3px!important}
@@ -2830,7 +2830,15 @@
            .mab-combo .mab-sticky-act{padding-top:3px!important;padding-bottom:3px!important}
            .mab-combo .mab-dlg-head{padding-top:4px!important;padding-bottom:4px!important}
            @media(max-width:380px){.mab-combo .mab-toprow{grid-template-columns:112px minmax(0,1fr)!important}.mab-combo #mab-bc-input{width:112px!important;font-size:17px!important;letter-spacing:1.5px!important}}
-         `;
+         
+           /* v11.15: force Urdu overlay inside a shorter amount field */
+           .mab-combo .mab-amount-wrap{position:relative!important;display:block!important;width:100%!important;height:42px!important;margin-top:4px!important;overflow:visible!important}
+           .mab-combo .mab-amount-wrap #mab-am-input{display:block!important;width:100%!important;height:42px!important;min-height:42px!important;max-height:42px!important;box-sizing:border-box!important;margin:0!important;padding:3px 8px 18px!important;line-height:1.1!important}
+           .mab-combo .mab-amount-wrap #mab-am-words{display:block!important;position:absolute!important;right:8px!important;left:8px!important;bottom:3px!important;top:auto!important;width:auto!important;height:12px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;z-index:5!important;pointer-events:none!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;color:#28712b!important;font-size:10px!important;font-weight:700!important;line-height:12px!important}
+           .mab-combo .mab-amount-wrap #mab-am-words:empty{display:none!important}
+           .mab-combo #mab-am-hint{margin-top:2px!important}
+           @media(max-height:640px){.mab-combo .mab-amount-wrap,.mab-combo .mab-amount-wrap #mab-am-input{height:40px!important;min-height:40px!important;max-height:40px!important}.mab-combo .mab-amount-wrap #mab-am-words{font-size:9.5px!important;bottom:2px!important}}
+`;
         document.head.appendChild(st);
       }
       const ov = openDialog(
