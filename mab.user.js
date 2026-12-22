@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.21
 // @namespace mab.dibaadm.v10
-// @version      11.24
+// @version      11.25
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.24
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.24
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.25
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.25
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.24";
+  const SCRIPT_VER = "11.25";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -764,33 +764,28 @@
     };
     const findArrow = (locInput) => {
       if (!locInput || !locInput.isConnected) return null;
-      const visible = (el) => {
-        if (!el || el === locInput || el.contains(locInput)) return false;
-        const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
-        return r.width>0 && r.height>0 && cs.display!=="none" &&
-          cs.visibility!=="hidden" && Number(cs.opacity||1)>0 &&
-          !el.disabled && el.getAttribute("aria-disabled")!=="true";
-      };
-      const clickTarget = (el) => el && (el.matches('button,a,[role="button"],input[type="button"],input[type="submit"]')
-        ? el : el.closest('button,a,[role="button"],input[type="button"],input[type="submit"]'));
-      const blue = (el) => [el,...(el.querySelectorAll?[...el.querySelectorAll("i,svg,span,path")].slice(0,8):[])].some(n=>{
-        const c=getComputedStyle(n).color||"", m=c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-        if(m) return +m[3]>=110 && +m[3]>+m[1]*1.25 && +m[3]>+m[2]*1.05;
-        return false;
-      });
-      const ir=locInput.getBoundingClientRect();
-      let node=locInput.parentElement;
-      for(let depth=0;node&&depth<5;depth++,node=node.parentElement){
-        const raw=[...node.querySelectorAll('button,a,[role="button"],input[type="button"],input[type="submit"],i,svg,span')].filter(visible);
-        const candidates=[...new Set(raw.map(clickTarget).filter(Boolean))].filter(visible);
-        const scored=candidates.map(el=>{const r=el.getBoundingClientRect();return {el,dy:r.top>=ir.bottom-3?r.top-ir.bottom:9999,dx:Math.abs(r.left+r.width/2-(ir.left+ir.width/2)),isBlue:blue(el)};})
-          .filter(x=>x.dy<=140&&x.dx<=Math.max(180,ir.width*.75));
-        const b=scored.filter(x=>x.isBlue).sort((x,y)=>x.dy-y.dy||x.dx-y.dx);
-        if(b.length)return b[0].el;
-        const near=scored.sort((x,y)=>x.dy-y.dy||x.dx-y.dx);
-        if(near.length===1)return near[0].el;
-      }
-      return null;
+      // 11.21 کا اصل، پہلے سے کام کرنے والا MAB arrow selector بحال:
+      // Google Location input کے اپنے form-group/input-group میں اس کے بعد آنے والا icon/button۔
+      const container =
+        locInput.closest(".form-group, .input-group, div, tr, td") ||
+        locInput.parentElement;
+      if (!container) return null;
+      const candidates = [
+        ...container.querySelectorAll("a, button, i, span, svg"),
+      ].filter(
+        (el) =>
+          el !== locInput &&
+          !el.contains(locInput) &&
+          (locInput.compareDocumentPosition(el) &
+            Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      return (
+        candidates.find((el) =>
+          /arrow|plane|send|nav|location|compass|gps/i.test(
+            (el.className || "").toString()
+          )
+        ) || candidates[0] || null
+      );
     };
     const findPickButton = () =>
       [
