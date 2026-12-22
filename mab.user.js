@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.19
 // @namespace mab.dibaadm.v10
-// @version 11.20
+// @version 11.21
 // @match *://*.dibaadm.com/*
-// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.20
-// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.20
+// @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.21
+// @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.21
 // @grant none
 // @run-at document-idle
 // ==/UserScript==
@@ -15,7 +15,7 @@
   // ایڈمن ڈیش بورڈ سے سب کو یا کسی ایک کو بند/چالو کر سکتا ہے، اور نیا آنے والا فہرست میں خود آ جاتا ہے۔
   // BACKEND_URL خالی ہو تو کوئی چیک نہیں ہوتا۔ بیک اینڈ نہ ملے تو (پہلے سے منظور شدہ کے لیے) اسکرپٹ چلتا رہتا ہے۔
   const BACKEND_URL = "https://script.google.com/macros/s/AKfycbzAhpwLLez32m32h2n7M55LyCVwGHUu_WI8bx79LOh_i69p5PeokAGvvgzBTgGRKOpg/exec";
-  const SCRIPT_VER = "11.20";
+  const SCRIPT_VER = "11.21";
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -2420,13 +2420,15 @@
     });
   }
 
-  // صرف دکھانے کے لیے: 923004577834 → 300-45-77-834 (92 چھپا ہوا؛ ڈیٹا اور سپروائزر پیغام میں کوئی تبدیلی نہیں)
+  // پاکستانی موبائل نمبر کی معیاری ڈسپلے شکل: 0300-1234567
+  // اصل محفوظ شدہ نمبر یا API ڈیٹا تبدیل نہیں ہوتا۔
   function mobDisp(v) {
     let d = String(v == null ? "" : v).replace(/\D/g, "");
-    if (d.length === 12 && d.startsWith("92")) d = d.slice(2);
-    else if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
-    if (!/^3\d{9}$/.test(d)) return v;
-    return d.slice(0, 3) + "-" + d.slice(3, 5) + "-" + d.slice(5, 7) + "-" + d.slice(7);
+    if (d.startsWith("0092")) d = d.slice(4);
+    else if (d.startsWith("92")) d = d.slice(2);
+    if (d.length === 10 && d.startsWith("3")) d = "0" + d;
+    if (!/^03\d{9}$/.test(d)) return v;
+    return d.slice(0, 4) + "-" + d.slice(4);
   }
   function askCorrection(box, old, host, onClose) {
     const esc = (s) =>
