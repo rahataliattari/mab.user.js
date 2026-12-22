@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name Ur Eng - Auto Print & Return to Box Open v11.15
 // @namespace mab.dibaadm.v10
-// @version 11.17
+// @version 11.18
 // @match *://*.dibaadm.com/*
 // @updateURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.15
 // @downloadURL https://raw.githubusercontent.com/rahataliattari/mab.user.js/main/mab.user.js?v=11.15
@@ -2831,14 +2831,14 @@
            .mab-combo .mab-dlg-head{padding-top:4px!important;padding-bottom:4px!important}
            @media(max-width:380px){.mab-combo .mab-toprow{grid-template-columns:112px minmax(0,1fr)!important}.mab-combo #mab-bc-input{width:112px!important;font-size:17px!important;letter-spacing:1.5px!important}}
          
-           /* v11.17: center numeric and Urdu amount as a close, non-overlapping pair */
+           /* v11.18: larger, clearer numeric amount within the same row height */
            .mab-combo .mab-amount-wrap{position:relative!important;display:block!important;width:100%!important;height:40px!important;margin-top:4px!important;overflow:hidden!important}
-           .mab-combo .mab-amount-wrap #mab-am-input{display:block!important;width:100%!important;height:40px!important;min-height:40px!important;max-height:40px!important;box-sizing:border-box!important;margin:0!important;padding:3px 50% 3px 5%!important;line-height:1.15!important;text-align:right!important;font-size:18px!important}
-           .mab-combo .mab-amount-wrap #mab-am-input::placeholder{text-align:center!important}
-           .mab-combo .mab-amount-wrap #mab-am-words{display:block!important;position:absolute!important;left:calc(50% + 5px)!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;width:calc(50% - 12px)!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;z-index:5!important;pointer-events:none!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;color:#28712b!important;font-size:10.5px!important;font-weight:700!important;line-height:1.2!important}
+           .mab-combo .mab-amount-wrap #mab-am-input{display:block!important;width:100%!important;height:40px!important;min-height:40px!important;max-height:40px!important;box-sizing:border-box!important;margin:0!important;padding:2px 50% 2px 5%!important;line-height:1!important;text-align:right!important;font-size:22px!important;font-weight:800!important;letter-spacing:.2px!important}
+           .mab-combo .mab-amount-wrap #mab-am-input::placeholder{text-align:center!important;font-size:18px!important;font-weight:600!important}
+           .mab-combo .mab-amount-wrap #mab-am-words{display:block!important;position:absolute!important;left:calc(50% + 5px)!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;width:calc(50% - 12px)!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;z-index:5!important;pointer-events:none!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;color:#28712b!important;font-size:11px!important;font-weight:800!important;line-height:1.15!important}
            .mab-combo .mab-amount-wrap #mab-am-words:empty{display:none!important}
            .mab-combo #mab-am-hint{margin-top:2px!important}
-           @media(max-height:640px){.mab-combo .mab-amount-wrap,.mab-combo .mab-amount-wrap #mab-am-input{height:38px!important;min-height:38px!important;max-height:38px!important}.mab-combo .mab-amount-wrap #mab-am-words{font-size:9.5px!important;left:calc(50% + 4px)!important;width:calc(50% - 10px)!important}.mab-combo .mab-amount-wrap #mab-am-input{padding-right:50%!important}}
+           @media(max-height:640px){.mab-combo .mab-amount-wrap,.mab-combo .mab-amount-wrap #mab-am-input{height:38px!important;min-height:38px!important;max-height:38px!important}.mab-combo .mab-amount-wrap #mab-am-input{font-size:21px!important;padding-right:50%!important}.mab-combo .mab-amount-wrap #mab-am-words{font-size:10px!important;left:calc(50% + 4px)!important;width:calc(50% - 10px)!important}}
 `;
         document.head.appendChild(st);
       }
